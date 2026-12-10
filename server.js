@@ -24,6 +24,8 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.md': 'text/markdown; charset=utf-8',
   '.zip': 'application/zip',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
 };
 
 // ---------- Static file server ----------

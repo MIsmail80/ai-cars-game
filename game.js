@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sound } from './sound.js';
 
 // ============================================================
@@ -328,11 +329,23 @@ const savedGloss = Number(localStorage.getItem('nightRacerCarGloss') || 0);
 let carColorIdx = Number.isInteger(savedColorIdx) && savedColorIdx >= 0 && savedColorIdx < CAR_COLORS.length ? savedColorIdx : 0;
 let carGloss = savedGloss === 1 ? 1 : 0; // 0 = matte, 1 = glossy
 
+// Realistic player car: Toyota AE86 GLB (IvOfficial / Poly Pizza, CC-BY 3.0).
+// Falls back to the procedural boxy car if the model fails to load.
 const player = buildCar(CAR_COLORS[carColorIdx], true);
 player.position.set(0, 0, 0);
 scene.add(player);
 
+let playerModel = null;      // loaded GLB scene (null until loaded)
+let playerBodyMat = null;    // body material for tinting
+let playerWheels = [];       // wheel nodes for spin animation
+
 function applyCarCustomization() {
+  if (playerModel && playerBodyMat) {
+    playerBodyMat.color = new THREE.Color(CAR_COLORS[carColorIdx]);
+    playerBodyMat.roughness = carGloss === 1 ? 0.12 : 0.55;
+    playerBodyMat.metalness = carGloss === 1 ? 0.9 : 0.4;
+    return;
+  }
   const bodyMat = player.children.find(c => c.isMesh && c.geometry.type === 'BoxGeometry' && c.geometry.parameters.height === 0.7)?.material;
   if (bodyMat) {
     bodyMat.color = new THREE.Color(CAR_COLORS[carColorIdx]);
@@ -346,6 +359,105 @@ applyCarCustomization();
 const underGlow = new THREE.PointLight(0x00fff0, 1.5, 12);
 underGlow.position.set(0, 0.3, 0);
 player.add(underGlow);
+
+// Load the realistic AE86 model and swap it in for the boxy placeholder.
+// The GLB's internal Car-node transform already puts the car upright:
+//   world X = width, world Y = height, world Z = length (hood at +Z).
+// We flip 180° around Y so it faces -Z, scale to length=4.4, and replace
+// the GLB's tiny internal wheels with visible procedural cylinder wheels.
+const loader = new GLTFLoader();
+loader.load('models/toyota_ae86.glb', (gltf) => {
+  const model = gltf.scene;
+
+  // Find the car body mesh and wheel nodes by name
+  let bodyMesh = null;
+  const glbWheels = [];
+  model.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      if (obj.name === 'Car') bodyMesh = obj;
+      else if (/^Wheel\d$/.test(obj.name)) glbWheels.push(obj);
+    }
+  });
+  if (!bodyMesh) return; // unexpected structure — keep placeholder
+
+  // Compute the body's world bounding box after the GLB's internal transforms.
+  const box = new THREE.Box3().setFromObject(bodyMesh);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const targetLength = 4.4;
+  const scale = targetLength / size.z;
+
+  // Wrap in a group so we control orientation/scale independently
+  const wrapper = new THREE.Group();
+  wrapper.add(model);
+  wrapper.scale.setScalar(scale);
+  // The model's hood faces +Z; flip 180° around Y so it faces -Z (forward).
+  wrapper.rotation.y = Math.PI;
+
+  // Center and ground-align using world-space bounding box measurements.
+  wrapper.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(wrapper);
+  const center = new THREE.Vector3();
+  box2.getCenter(center);
+  wrapper.position.x -= center.x;
+  wrapper.position.z -= center.z;
+  wrapper.position.y -= box2.min.y;
+
+  // Tintable body material (clone so we don't share with anything else)
+  if (bodyMesh.material) {
+    playerBodyMat = bodyMesh.material.clone();
+    bodyMesh.material = playerBodyMat;
+  }
+
+  // Hide the GLB's internal wheels (they're too small / inside the body)
+  for (const w of glbWheels) w.visible = false;
+
+  // Swap: hide placeholder meshes, show model
+  for (const child of [...player.children]) {
+    if (child.isMesh) child.visible = false;
+  }
+  player.add(wrapper);
+  playerModel = wrapper;
+
+  // Re-apply ground alignment after hiding GLB wheels
+  wrapper.updateMatrixWorld(true);
+  const box3 = new THREE.Box3().setFromObject(wrapper);
+  wrapper.position.y -= box3.min.y;
+
+  // Add procedural cylinder wheels to the PLAYER group (not wrapper) so they
+  // aren't affected by the wrapper's scale factor. Positions are in player/world space.
+  // Car body after all transforms: width ~1.92 (X: ±0.96), length ~4.4, height ~1.21.
+  // Wheels tucked under the body: X=±0.85 (mostly inside body width), radius 0.32.
+  // Each wheel sits in a pivot group: the pivot handles steering (rotation.y),
+  // and the mesh spins around its own X axis (axle along X after rotateZ).
+  // Spinning the mesh directly on Y would make it wobble instead of rolling.
+  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 16);
+  wheelGeo.rotateZ(Math.PI / 2); // axle along X
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+  const wheelPositions = [
+    [-0.85, 0.32, -1.3, true],  // front-left (steerable)
+    [ 0.85, 0.32, -1.3, true],  // front-right (steerable)
+    [-0.85, 0.32,  1.3, false], // rear-left
+    [ 0.85, 0.32,  1.3, false], // rear-right
+  ];
+  player.userData.wheels = [];
+  player.userData.wheelPivots = [];
+  for (const [x, y, z, steerable] of wheelPositions) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.castShadow = true;
+    pivot.add(w);
+    player.add(pivot);
+    player.userData.wheels.push(w);
+    if (steerable) player.userData.wheelPivots.push(pivot);
+  }
+
+  applyCarCustomization();
+}, undefined, (err) => {
+  console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
+});
 
 // ---------- Collectibles (lightning bolts) ----------
 const collectibles = [];
@@ -906,8 +1018,11 @@ function update(dt) {
     }
   }
 
-  // player wheels spin
+  // player wheels: spin around X (axle direction) so they roll straight,
+  // and steer the front wheels around Y to match the lane-change direction
+  const steerAngle = -dx * 0.03;
   for (const w of player.userData.wheels) w.rotation.x -= move * 0.6;
+  for (const p of player.userData.wheelPivots) p.rotation.y = steerAngle;
 
   // --- score ---
   state.score += state.speed * nitroMul * dt * 0.6;
