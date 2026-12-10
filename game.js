@@ -197,6 +197,7 @@ sun.position.set(0, 38, -380);
 scene.add(sun);
 
 // ---------- Stars ----------
+let stars;
 {
   const starGeo = new THREE.BufferGeometry();
   const positions = [];
@@ -208,19 +209,19 @@ scene.add(sun);
     );
   }
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
-    color: 0xffffff, size: 1.4, sizeAttenuation: true, fog: false
+  stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0xffffff, size: 1.4, sizeAttenuation: true, fog: false, transparent: true, opacity: 1
   }));
   scene.add(stars);
 }
 
 // ---------- Mountains (simple silhouettes) ----------
+const mountainMat = new THREE.MeshBasicMaterial({ color: 0x1a0b3a, fog: false });
 function addMountains() {
-  const mat = new THREE.MeshBasicMaterial({ color: 0x1a0b3a, fog: false });
   for (let i = 0; i < 14; i++) {
     const h = 25 + Math.random() * 45;
     const w = 40 + Math.random() * 60;
-    const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 4), mat);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 4), mountainMat);
     const side = i % 2 === 0 ? -1 : 1;
     m.position.set(side * (90 + Math.random() * 120), h / 2 - 2, -300 - Math.random() * 80);
     m.rotation.y = Math.random();
@@ -228,6 +229,72 @@ function addMountains() {
   }
 }
 addMountains();
+
+// ---------- Day / Night cycle ----------
+// The world smoothly cycles between night and day over DAY_NIGHT_PERIOD seconds.
+// dayFactor: 0 = full night, 1 = full day.
+const DAY_NIGHT_PERIOD = 120; // seconds for a full night→day→night cycle
+let dayTime = 0;              // seconds into the current cycle
+let dayFactor = 0;            // eased 0..1 (starts at night)
+
+// Palette endpoints (night / day)
+const NIGHT = {
+  bg: new THREE.Color(0x0a0220),
+  ambient: new THREE.Color(0x334466),
+  sun: new THREE.Color(0x8899ff),      // moonlight
+  mountain: new THREE.Color(0x1a0b3a),
+  grid: new THREE.Color(0x0a0220),
+};
+const DAY = {
+  bg: new THREE.Color(0x7ec8ff),
+  ambient: new THREE.Color(0xbfd9ff),
+  sun: new THREE.Color(0xfff2cc),      // sunlight
+  mountain: new THREE.Color(0x5a7aa8),
+  grid: new THREE.Color(0x2a4a3a),
+};
+
+const _tmpColor = new THREE.Color();
+const GROUND_NIGHT = new THREE.Color(0xffffff);
+const GROUND_DAY = new THREE.Color(0x8899aa);
+
+function updateDayNight(dt) {
+  dayTime = (dayTime + dt) % DAY_NIGHT_PERIOD;
+  // smooth 0..1..0 triangle wave with soft ends
+  const phase = dayTime / DAY_NIGHT_PERIOD; // 0..1
+  const raw = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2); // 0→1→0
+  dayFactor = THREE.MathUtils.smoothstep(raw, 0.15, 0.85);
+
+  // sky & fog
+  _tmpColor.copy(NIGHT.bg).lerp(DAY.bg, dayFactor);
+  scene.background = _tmpColor;
+  scene.fog.color.copy(_tmpColor);
+
+  // lights
+  scene.traverse((child) => {
+    if (child instanceof THREE.AmbientLight) {
+      child.color.copy(NIGHT.ambient).lerp(DAY.ambient, dayFactor);
+      child.intensity = 1.2 + dayFactor * 0.6;
+    }
+  });
+  moonLight.color.copy(NIGHT.sun).lerp(DAY.sun, dayFactor);
+  moonLight.intensity = 1.4 + dayFactor * 1.2;
+
+  // neon accents fade during the day
+  neonPink.intensity = 2.2 * (1 - dayFactor * 0.85);
+  underGlow.intensity = 1.5 * (1 - dayFactor * 0.7);
+
+  // stars fade out in daylight
+  stars.material.opacity = 1 - dayFactor;
+  stars.visible = dayFactor < 0.98;
+
+  // retro sun sinks below the horizon at day, moon-ish glow at night
+  sun.position.y = 38 - dayFactor * 70;
+  sun.material.opacity = 1 - dayFactor * 0.9;
+
+  // mountains & grid tint
+  mountainMat.color.copy(NIGHT.mountain).lerp(DAY.mountain, dayFactor);
+  ground.material.color.copy(GROUND_NIGHT).lerp(GROUND_DAY, dayFactor);
+}
 
 // ---------- Roadside neon poles ----------
 const poles = [];
@@ -618,6 +685,8 @@ const state = {
   baseCruise: 45,
   targetLane: 1,       // index into LANES
   lateralSpeed: 14,
+  lateralVel: 0,       // current lateral velocity (smooth steering)
+  laneRepeatDelay: 0.18, // seconds between lane changes while holding a key
   score: 0,
   best: Number(localStorage.getItem('nightRacerBest') || 0),
   bestTime: Number(localStorage.getItem('nightRacerBestTime') || 0),
@@ -715,6 +784,7 @@ function startGame() {
   state.speed = state.baseCruise;
   state.score = 0;
   state.targetLane = 1;
+  state.lateralVel = 0;
   state.spawnTimer = -1.2; // brief grace period before the first enemy
   state.spawnInterval = 1.4;
   state.collectibleTimer = 0;
@@ -727,6 +797,7 @@ function startGame() {
   state.carsPassed = 0;
   state.distance = 0;
   state.topSpeed = 0;
+  dayTime = 0; // each run starts at night
   roadDistance = 0;
   curvePhase = Math.random() * 100;
   curveAmp = 0;
@@ -911,12 +982,24 @@ function update(dt) {
   const nitroMul = state.nitroActive ? state.nitroBoost : 1;
 
   // --- steering ---
+  // Holding the key changes lane immediately, then keeps advancing lanes
+  // every laneRepeatDelay seconds (after an initial repeat delay).
   if (keys['ArrowLeft'] || keys['KeyA']) {
-    if (!state._leftHeld) { moveLane(-1); state._leftHeld = true; }
-  } else state._leftHeld = false;
+    state._leftHoldTime += dt;
+    if (!state._leftHeld || state._leftHoldTime > state.laneRepeatDelay) {
+      moveLane(-1);
+      state._leftHeld = true;
+      state._leftHoldTime = 0;
+    }
+  } else { state._leftHeld = false; state._leftHoldTime = 0; }
   if (keys['ArrowRight'] || keys['KeyD']) {
-    if (!state._rightHeld) { moveLane(1); state._rightHeld = true; }
-  } else state._rightHeld = false;
+    state._rightHoldTime += dt;
+    if (!state._rightHeld || state._rightHoldTime > state.laneRepeatDelay) {
+      moveLane(1);
+      state._rightHeld = true;
+      state._rightHoldTime = 0;
+    }
+  } else { state._rightHeld = false; state._rightHoldTime = 0; }
 
   // oil slick: steering becomes slippery and slow to respond
   if (state.oilTimer > 0) state.oilTimer -= dt;
@@ -924,15 +1007,24 @@ function update(dt) {
 
   const targetX = roadCenterX(player.position.z) + LANES[state.targetLane];
   const dx = targetX - player.position.x;
-  const lateralSpeed = slippery ? state.lateralSpeed * 0.35 : state.lateralSpeed;
-  const step = lateralSpeed * dt;
-  if (Math.abs(dx) <= step) player.position.x = targetX;
-  else player.position.x += Math.sign(dx) * step;
+
+  // Smooth steering: critically-damped spring toward the target lane.
+  // Velocity ramps in/out instead of moving at a constant speed, so lane
+  // changes feel fluid rather than robotic. On oil the response is softer.
+  const stiffness = slippery ? 25 : 90;
+  const damping = 2 * Math.sqrt(stiffness); // critical damping = no overshoot
+  state.lateralVel += (dx * stiffness - state.lateralVel * damping) * dt;
+  player.position.x += state.lateralVel * dt;
+  // snap when very close to avoid endless micro-oscillation
+  if (Math.abs(dx) < 0.01 && Math.abs(state.lateralVel) < 0.05) {
+    player.position.x = targetX;
+    state.lateralVel = 0;
+  }
 
   // car tilt while changing lanes (extra wobble on oil)
   const wobble = slippery ? Math.sin(state.elapsed * 25) * 0.12 : 0;
   player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -dx * 0.06 + wobble, 0.2);
-  player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, -dx * 0.03, 0.2);
+  player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, -state.lateralVel * 0.02, 0.2);
 
   // --- world scroll ---
   const move = state.speed * nitroMul * dt;
@@ -1020,7 +1112,7 @@ function update(dt) {
 
   // player wheels: spin around X (axle direction) so they roll straight,
   // and steer the front wheels around Y to match the lane-change direction
-  const steerAngle = -dx * 0.03;
+  const steerAngle = THREE.MathUtils.clamp(-state.lateralVel * 0.02, -0.5, 0.5);
   for (const w of player.userData.wheels) w.rotation.x -= move * 0.6;
   for (const p of player.userData.wheelPivots) p.rotation.y = steerAngle;
 
@@ -1044,6 +1136,9 @@ function update(dt) {
   timerEl.textContent = formatTime(state.elapsed);
   Sound.updateEngine((state.speed * nitroMul - 15) / (state.maxSpeed * state.nitroBoost - 15));
 
+  // --- day/night cycle ---
+  updateDayNight(dt);
+
   // --- camera follow ---
   camera.position.x = THREE.MathUtils.lerp(camera.position.x, roadCenterX(0) + player.position.x * 0.55, 0.1);
   camera.position.y = 5.2 + Math.sin(state.elapsed * 8) * 0.03 * (state.speed / state.maxSpeed);
@@ -1063,6 +1158,7 @@ function animate() {
     update(dt);
   } else {
     // idle scene animation on menus
+    updateDayNight(dt);
     gridTex.offset.y -= dt * 0.075;
     for (const pole of poles) {
       pole.position.z += dt * 12;
@@ -1092,13 +1188,9 @@ const LEVEL_THEMES = [
 
 function updateSceneColors(level) {
   const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
-  scene.background = new THREE.Color(theme.bg);
-  scene.fog.color = new THREE.Color(theme.fog);
-  scene.children.forEach(child => {
-    if (child instanceof THREE.AmbientLight) {
-      child.color = new THREE.Color(theme.ambient);
-    }
-  });
+  // Level themes tint the night palette; the day/night cycle lerps toward DAY.
+  NIGHT.bg.set(theme.bg);
+  NIGHT.ambient.set(theme.ambient);
   neonPink.color = new THREE.Color(theme.neon);
 }
 
