@@ -125,3 +125,4 @@
 | 2026-12-10 | إنشاء سيرفر Node.js (`server.js`): static server + WebSocket خام RFC 6455 للـ LAN multiplayer، بدون مكتبات خارجية. تثبيت Node.js portable v22.12.0 في `tools/` (مش على النظام). إضافة `serve-node.bat`. تم اختبار الـ static serving وحماية path traversal والـ WebSocket handshake |
 | 2026-12-10 | إصلاح EADDRINUSE: رسالة خطأ واضحة بدل الـ crash + دعم `--port` لتغيير المنفذ عند تعارضه |
 | 2026-12-10 | حذف السيرفر القديم `serve.ps1` (PowerShell) — السيرفر الوحيد بقى `server.js` عبر Node.js |
+| 2026-12-10 | إنشاء git repo (فرع `main`) + `.gitignore` (استبعاد Node.js portable من `tools/` وملفات النظام والمحرر) + إنشاء فرع `develop` من `main` |
