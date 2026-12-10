@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Night Racer — Atari Reimagined</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div class="hud-box">
+      <span class="hud-label">النقاط</span>
+      <span id="score">0</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">السرعة</span>
+      <span id="speed">0</span>
+      <span class="hud-unit">كم/س</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">المستوى</span>
+      <span id="level">1</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">الوقت</span>
+      <span id="timer">00:00</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">أفضل نتيجة</span>
+      <span id="best">0</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">أفضل وقت</span>
+      <span id="bestTime">--:--</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">مرور قريب</span>
+      <span id="nearMiss">0</span>
+    </div>
+    <div class="hud-box nitro-box">
+      <span class="hud-label">نيترو</span>
+      <div class="nitro-bar"><div id="nitroFill" class="nitro-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h1 class="title">NIGHT&nbsp;RACER</h1>
+      <p class="subtitle">سباق ليلي بأسلوب Atari — لكن بمظهر مودرن</p>
+      <div class="controls-help">
+        <p>⬅️ ➡️ أو A / D &nbsp;—&nbsp; تغيير المسار</p>
+        <p>⬆️ أو W &nbsp;—&nbsp; تسريع &nbsp;&nbsp; ⬇️ أو S &nbsp;—&nbsp; فرامل</p>
+        <p>🔥 مسافة (Space) &nbsp;—&nbsp; نيترو/توربو</p>
+        <p>📱 على الموبايل: المس يمين / شمال الشاشة، نقرة مزدوجة يمين = نيترو</p>
+        <p>⚡ اجمع الصواعق والعملات للنقاط الإضافية!</p>
+        <p>🚗 مرور قريب = نقاط مكافأة!</p>
+        <p>🚧 تجنب المخارط وبقع الزيت!</p>
+      </div>
+      <div class="customize">
+        <p class="customize-title">🎨 خصّص سيارتك</p>
+        <div id="colorPicker" class="color-picker">
+          <button class="color-swatch" data-idx="0" style="background:#00e5ff" title="سماوي"></button>
+          <button class="color-swatch" data-idx="1" style="background:#ff3355" title="أحمر"></button>
+          <button class="color-swatch" data-idx="2" style="background:#ffaa00" title="برتقالي"></button>
+          <button class="color-swatch" data-idx="3" style="background:#9d4dff" title="بنفسجي"></button>
+          <button class="color-swatch" data-idx="4" style="background:#33ff88" title="أخضر"></button>
+          <button class="color-swatch" data-idx="5" style="background:#ff66cc" title="وردي"></button>
+          <button class="color-swatch" data-idx="6" style="background:#ffee00" title="أصفر"></button>
+          <button class="color-swatch" data-idx="7" style="background:#ffffff" title="أبيض"></button>
+        </div>
+        <button id="glossToggle" class="gloss-btn">🎨 تلميع: مطفي</button>
+      </div>
+      <button id="startBtn">ابدأ اللعب</button>
+      <p class="hint">تجنّب السيارات واجمع أكبر عدد من النقاط!</p>
+    </div>
+  </div>
+
+  <div id="gameover" class="overlay hidden">
+    <div class="panel">
+      <h1 class="title small">انتهت اللعبة</h1>
+      <p class="subtitle">نتيجتك: <span id="finalScore">0</span></p>
+      <div class="stats">
+        <div class="stat-box"><span class="stat-label">سيارات مُتجاوزة</span><span id="statCars" class="stat-value">0</span></div>
+        <div class="stat-box"><span class="stat-label">أطول مسافة (م)</span><span id="statDistance" class="stat-value">0</span></div>
+        <div class="stat-box"><span class="stat-label">أعلى سرعة (كم/س)</span><span id="statTopSpeed" class="stat-value">0</span></div>
+      </div>
+      <p id="newBest" class="newbest hidden">🏆 رقم قياسي جديد!</p>
+      <button id="restartBtn">العب مرة أخرى</button>
+    </div>
+  </div>
+
+  <button id="muteBtn" title="كتم الصوت">🔊</button>
+
+  <canvas id="game"></canvas>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Node.js portable distribution (large binaries, downloaded locally)
+tools/node-v22.12.0-win-x64/
+tools/node-v22.12.0-win-x64.zip
+
+# Node.js runtime artifacts
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & temp files
+*.log
+*.tmp
