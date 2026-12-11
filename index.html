@@ -59,11 +59,20 @@
         <p>⬅️ ➡️ أو A / D &nbsp;—&nbsp; تغيير المسار</p>
         <p>⬆️ أو W &nbsp;—&nbsp; تسريع &nbsp;&nbsp; ⬇️ أو S &nbsp;—&nbsp; فرامل</p>
         <p>🔥 مسافة (Space) &nbsp;—&nbsp; نيترو/توربو</p>
+        <p>⏸️ P أو Esc &nbsp;—&nbsp; إيقاف مؤقت واستكمال</p>
         <p>📱 على الموبايل: المس يمين / شمال الشاشة، نقرة مزدوجة يمين = نيترو</p>
         <p>⚡ اجمع الصواعق والعملات للنقاط الإضافية!</p>
         <p>🚗 مرور قريب = نقاط مكافأة!</p>
         <p>🚧 تجنب المخارط وبقع الزيت!</p>
-        <p>🌙☀️ دورة ليل ونهار — استمتع بالمشهد وهو يتغير!</p>
+        <p>🌙☀️ اختر وقت الجولة: ليل ثابت، نهار ثابت، أو دورة ليل ونهار!</p>
+      </div>
+      <div class="customize">
+        <p class="customize-title">🌙 اختر وقت الجولة</p>
+        <div id="timeModePicker" class="time-mode-picker">
+          <button class="time-mode-btn" data-mode="night">🌙 ليل</button>
+          <button class="time-mode-btn" data-mode="day">☀️ نهار</button>
+          <button class="time-mode-btn" data-mode="cycle">🌗 ليل ونهار</button>
+        </div>
       </div>
       <div class="customize">
         <p class="customize-title">🎨 خصّص سيارتك</p>
@@ -99,9 +108,20 @@
     </div>
   </div>
 
+  <button id="pauseBtn" class="hidden" title="إيقاف مؤقت (P)">⏸️</button>
+
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="panel">
+      <h1 class="title small">⏸️ إيقاف مؤقت</h1>
+      <p class="subtitle">اللعبة متوقفة — خد نفس وارجع للسباق!</p>
+      <button id="resumeBtn">▶️ استكمال اللعب</button>
+      <p class="hint">أو اضغط P / Esc للمتابعة</p>
+    </div>
+  </div>
+
   <button id="muteBtn" title="كتم الصوت">🔊</button>
 
   <canvas id="game"></canvas>
-  <script type="module" src="game.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

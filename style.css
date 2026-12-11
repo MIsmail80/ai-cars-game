@@ -139,6 +139,38 @@ html, body {
   box-shadow: 0 0 14px rgba(0, 255, 240, 0.3);
 }
 
+/* ---------- Time-of-day mode picker ---------- */
+.time-mode-picker {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.time-mode-btn {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 240, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: #eafcff;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.time-mode-btn:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 14px rgba(0, 255, 240, 0.3);
+}
+
+.time-mode-btn.active {
+  background: rgba(0, 255, 240, 0.18);
+  border-color: rgba(0, 255, 240, 0.8);
+  box-shadow: 0 0 16px rgba(0, 255, 240, 0.45);
+}
+
 /* ---------- End-screen stats ---------- */
 .stats {
   display: flex;
@@ -263,6 +295,28 @@ button:hover {
 }
 
 .newbest.hidden { display: none; }
+
+/* ---------- Pause button ---------- */
+#pauseBtn {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 30;
+  font-size: 20px;
+  padding: 10px 14px;
+  border-radius: 50%;
+  background: rgba(10, 5, 30, 0.6);
+  border: 1px solid rgba(0, 255, 240, 0.35);
+  box-shadow: 0 0 14px rgba(0, 255, 240, 0.15);
+  color: #fff;
+}
+
+#pauseBtn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px rgba(0, 255, 240, 0.35);
+}
+
+#pauseBtn.hidden { display: none; }
 
 /* ---------- Mute button ---------- */
 #muteBtn {

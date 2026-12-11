@@ -236,6 +236,9 @@ addMountains();
 const DAY_NIGHT_PERIOD = 120; // seconds for a full night→day→night cycle
 let dayTime = 0;              // seconds into the current cycle
 let dayFactor = 0;            // eased 0..1 (starts at night)
+// Time mode: 'night' = fixed night, 'day' = fixed day, 'cycle' = full day/night cycle
+let timeMode = localStorage.getItem('nightRacerTimeMode') || 'cycle';
+if (timeMode !== 'night' && timeMode !== 'day') timeMode = 'cycle';
 
 // Palette endpoints (night / day)
 const NIGHT = {
@@ -258,11 +261,19 @@ const GROUND_NIGHT = new THREE.Color(0xffffff);
 const GROUND_DAY = new THREE.Color(0x8899aa);
 
 function updateDayNight(dt) {
-  dayTime = (dayTime + dt) % DAY_NIGHT_PERIOD;
-  // smooth 0..1..0 triangle wave with soft ends
-  const phase = dayTime / DAY_NIGHT_PERIOD; // 0..1
-  const raw = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2); // 0→1→0
-  dayFactor = THREE.MathUtils.smoothstep(raw, 0.15, 0.85);
+  if (timeMode === 'night') {
+    dayTime = 0;
+    dayFactor = 0;
+  } else if (timeMode === 'day') {
+    dayTime = DAY_NIGHT_PERIOD / 2;
+    dayFactor = 1;
+  } else {
+    dayTime = (dayTime + dt) % DAY_NIGHT_PERIOD;
+    // smooth 0..1..0 triangle wave with soft ends
+    const phase = dayTime / DAY_NIGHT_PERIOD; // 0..1
+    const raw = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2); // 0→1→0
+    dayFactor = THREE.MathUtils.smoothstep(raw, 0.15, 0.85);
+  }
 
   // sky & fog
   _tmpColor.copy(NIGHT.bg).lerp(DAY.bg, dayFactor);
@@ -710,7 +721,8 @@ const state = {
   distance: 0,             // meters traveled this run
   topSpeed: 0,
   // oil slick effect
-  oilTimer: 0              // seconds of slippery steering left
+  oilTimer: 0,             // seconds of slippery steering left
+  paused: false            // temporary pause (P / Esc / pause button)
 };
 
 document.getElementById('best').textContent = state.best;
@@ -721,13 +733,14 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 // Touch: tap left/right half to change lanes; double-tap right half = nitro
 let lastTapTime = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!state.running) return;
+  if (!state.running || state.paused) return;
   if (e.clientX < window.innerWidth / 2) {
     moveLane(-1);
   } else {
@@ -771,6 +784,26 @@ function formatTime(seconds) {
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 
+// ---------- Pause ----------
+const pauseBtn = document.getElementById('pauseBtn');
+const pauseOverlay = document.getElementById('pauseOverlay');
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+
+function togglePause() {
+  if (!state.running) return;
+  state.paused = !state.paused;
+  pauseOverlay.classList.toggle('hidden', !state.paused);
+  pauseBtn.classList.toggle('hidden', state.paused);
+  if (state.paused) {
+    Sound.stopEngine();
+  } else {
+    Sound.resume();
+    Sound.startEngine();
+  }
+}
+
+pauseBtn.addEventListener('click', togglePause);
+
 const muteBtn = document.getElementById('muteBtn');
 muteBtn.addEventListener('click', () => {
   Sound.init();
@@ -797,7 +830,11 @@ function startGame() {
   state.carsPassed = 0;
   state.distance = 0;
   state.topSpeed = 0;
-  dayTime = 0; // each run starts at night
+  state.paused = false;
+  pauseOverlay.classList.add('hidden');
+  pauseBtn.classList.remove('hidden');
+  dayTime = timeMode === 'day' ? DAY_NIGHT_PERIOD / 2 : 0; // start per selected time mode
+  updateDayNight(0); // apply the chosen mode immediately
   roadDistance = 0;
   curvePhase = Math.random() * 100;
   curveAmp = 0;
@@ -822,6 +859,9 @@ function startGame() {
 
 function gameOver() {
   state.running = false;
+  state.paused = false;
+  pauseOverlay.classList.add('hidden');
+  pauseBtn.classList.add('hidden');
   state.shake = 1;
   Sound.stopEngine();
   Sound.crash();
@@ -1154,7 +1194,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  if (state.running) {
+  if (state.running && !state.paused) {
     update(dt);
   } else {
     // idle scene animation on menus
@@ -1228,4 +1268,23 @@ glossToggleEl.addEventListener('click', () => {
   refreshCustomizationUI();
 });
 
+// ---------- Time-of-day mode picker ----------
+const timeModePickerEl = document.getElementById('timeModePicker');
+
+function refreshTimeModeUI() {
+  timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
+    el.classList.toggle('active', el.dataset.mode === timeMode);
+  });
+}
+
+timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
+  el.addEventListener('click', () => {
+    timeMode = el.dataset.mode;
+    localStorage.setItem('nightRacerTimeMode', timeMode);
+    refreshTimeModeUI();
+    updateDayNight(0); // preview the chosen mode on the menu scene
+  });
+});
+
+refreshTimeModeUI();
 refreshCustomizationUI();
