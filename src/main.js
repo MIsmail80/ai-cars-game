@@ -19,7 +19,9 @@ import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateEffects, crashBurst } from './effects.js';
 import { updateNitro, updateHud, banner } from './hud.js';
 import { renderFrame } from './postfx.js';
+import { updateGarage } from './garage.js';
 import { gameOver } from './ui.js'; // also registers start/restart/pause/mute listeners
+import { t } from './i18n.js';
 import { Sound } from '../sound.js';
 
 const clock = new THREE.Clock();
@@ -65,7 +67,7 @@ function updateCountdown(dt) {
   if (n === 0) {
     state.speed = 22;
     state.longAccel = 40; // launch squat
-    banner('انطلق!', 'go');
+    banner(t('go'), 'go');
     Sound.startGame();
   } else if (n !== lastCount) {
     banner(String(n), 'count');
@@ -135,7 +137,7 @@ function update(dt) {
   const level = Math.floor(state.score / 500) + 1;
   if (level > state.level) {
     state.level = level;
-    banner(`المستوى ${level}`, 'level');
+    banner(t('levelUp', { n: level }), 'level');
     Sound.levelUp();
     updateSceneColors(level);
   }
@@ -144,8 +146,8 @@ function update(dt) {
   updateHud();
   Sound.updateEngine(speed / (state.maxSpeed * state.nitroBoost), state.nitroActive);
 
-  const hit = checkCollisions();
-  if (hit) startCrash(hit);
+  const wreckedBy = checkCollisions(); // only a hit that empties the health bar
+  if (wreckedBy) startCrash(wreckedBy);
 }
 
 // ---------- Game loop ----------
@@ -157,12 +159,16 @@ function animate() {
     return;
   }
 
-  if (!state.running) {
-    // menu: the car cruises; game over: the scene rests
-    const move = state.ended ? 0 : dt * 16;
-    updateRoad(move);
-    updatePlayerIdle(dt, move);
-    updateEffects(dt, move, renderer.domElement.height);
+  // main menu: the car-select studio replaces the road
+  if (!state.running && !state.ended) {
+    updateGarage(dt);
+    renderFrame(true);
+    return;
+  }
+
+  if (state.ended) { // results: the scene rests
+    updatePlayerIdle(dt, 0);
+    updateEffects(dt, 0, renderer.domElement.height);
   } else if (state.crashing) updateCrash(dt);
   else if (state.countdown > 0) updateCountdown(dt);
   else update(dt);
@@ -173,5 +179,13 @@ function animate() {
   updateBackdrop();
   renderFrame();
 }
+
+// Draw the road once behind the menu so its shaders are ready when a race starts
+updateDayNight(0);
+updateRoad(0);
+updatePlayerIdle(0, 0);
+updateScenery();
+updateCamera(0);
+renderFrame();
 
 animate();

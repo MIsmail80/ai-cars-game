@@ -3,7 +3,7 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { COMBO_WINDOW } from './config.js';
+import { COMBO_WINDOW, HEALTH_MAX } from './config.js';
 import { state } from './state.js';
 import { keys } from './input.js';
 import { camera } from './scene.js';
@@ -14,6 +14,7 @@ const $ = id => document.getElementById(id);
 const hudEl = $('hud'), scoreEl = $('score'), speedEl = $('speed'), timerEl = $('timer'), levelEl = $('level');
 const speedArc = $('speedArc'), nitroArc = $('nitroArc'), gaugeEl = $('gauge');
 const comboEl = $('combo'), comboMul = $('comboMul'), comboBar = $('comboBar');
+const healthEl = $('health'), healthBar = $('healthBar'), healthValue = $('healthValue');
 const popupsEl = $('popups'), bannerEl = $('banner'), vignetteEl = $('vignette');
 
 const KMH = 2.4; // world units/s → displayed km/h
@@ -34,7 +35,8 @@ export function setHudVisible(v) {
 // ---------- Nitro ----------
 export function updateNitro(dt) {
   state.nitroTouch = Math.max(0, state.nitroTouch - dt);
-  const want = keys.Space || keys.ShiftLeft || keys.ShiftRight || keys.TouchNitro || state.nitroTouch > 0;
+  const want = state.stunTimer <= 0
+    && (keys.Space || keys.ShiftLeft || keys.ShiftRight || keys.TouchNitro || state.nitroTouch > 0);
   if (!state.nitroActive && want && state.nitro > 10) {
     state.nitroActive = true;
     Sound.nitro();
@@ -61,10 +63,22 @@ export function updateHud() {
   setText(speedEl, kmh);
   setText(timerEl, formatTime(state.elapsed));
   setText(levelEl, state.level);
+  const health = state.health / HEALTH_MAX;
+  setText(healthValue, Math.ceil(state.health));
+  healthBar.style.transform = `scaleX(${health})`;
+  healthEl.classList.toggle('mid', health <= 0.6 && health > 0.3);
+  healthEl.classList.toggle('low', health <= 0.3);
   speedArc.style.strokeDasharray = `${Math.min(100, (kmh / MAX_KMH) * 100)} 200`;
   nitroArc.style.strokeDasharray = `${state.nitro} 200`;
   gaugeEl.classList.toggle('boost', state.nitroActive);
   vignetteEl.classList.toggle('boost', state.nitroActive);
+}
+
+// ---------- Damage: the screen edges flash red ----------
+export function flashDamage() {
+  vignetteEl.classList.remove('hurt');
+  void vignetteEl.offsetWidth; // restart the CSS animation
+  vignetteEl.classList.add('hurt');
 }
 
 // ---------- Combo ----------
@@ -103,6 +117,7 @@ export function banner(text, kind = '') {
 export function resetHud() {
   popupsEl.replaceChildren();
   bannerEl.className = '';
+  vignetteEl.classList.remove('hurt');
   showCombo();
   updateHud();
 }

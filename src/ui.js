@@ -4,7 +4,9 @@
 
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad } from './road.js';
-import { resetPlayer, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
+import { CAR_MODELS, CAR_COLORS } from './config.js';
+import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
+import { showCar, setGaragePaint } from './garage.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
@@ -13,6 +15,7 @@ import { resetDayTime, getTimeMode, setTimeMode, updateDayNight, updateSceneColo
 import { formatTime, toKmh, resetHud, setHudVisible } from './hud.js';
 import { setTogglePause, setToggleMute, clearKeys } from './input.js';
 import { getQuality, setQuality } from './postfx.js';
+import { t, languages, getLang, setLang } from './i18n.js';
 import { Sound } from '../sound.js';
 
 const $ = id => document.getElementById(id);
@@ -57,7 +60,7 @@ pauseBtn.addEventListener('click', togglePause);
 const muteBtn = $('muteBtn');
 function toggleMute() {
   Sound.init();
-  muteBtn.textContent = Sound.toggleMute() ? '🔇' : '🔊';
+  muteBtn.classList.toggle('muted', Sound.toggleMute());
   muteBtn.blur();
 }
 setToggleMute(toggleMute);
@@ -80,6 +83,8 @@ export function startGame() {
   setPlayingUI(true);
   pauseOverlay.classList.add('hidden');
   overlay.classList.add('hidden');
+  toggleSettings(false);
+  fadeIn();
   gameoverEl.classList.add('hidden');
 
   Sound.init();
@@ -117,6 +122,14 @@ function refreshBest() {
   for (const el of document.querySelectorAll('[data-best-time]')) el.textContent = time;
 }
 
+// Cut from the garage to the road through black
+function fadeIn() {
+  const fade = $('fade');
+  fade.classList.remove('run');
+  void fade.offsetWidth; // restart the animation
+  fade.classList.add('run');
+}
+
 $('startBtn').addEventListener('click', startGame);
 $('restartBtn').addEventListener('click', startGame);
 $('menuBtn').addEventListener('click', () => {
@@ -126,18 +139,75 @@ $('menuBtn').addEventListener('click', () => {
   overlay.classList.remove('hidden');
 });
 
+// ---------- Car select ----------
+const prevBtn = $('prevCar'), nextBtn = $('nextCar');
+
+function refreshCar() {
+  const { brand, name, credit, paint } = CAR_MODELS[carModelIdx];
+  $('carBrand').textContent = brand;
+  $('carName').textContent = name;
+  $('carCount').textContent = `${carModelIdx + 1} / ${CAR_MODELS.length}`;
+  $('carPaint').classList.toggle('hidden', !paint);
+  prevBtn.disabled = nextBtn.disabled = CAR_MODELS.length < 2;
+
+  const line = $('carCredit');
+  line.replaceChildren();
+  if (!credit) return;
+  const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+  line.append(`${t('modelBy')} `, link(credit.author, credit.authorUrl), ' — ', link(credit.source, credit.sourceUrl), ` (${credit.license})`);
+}
+
+function cycleCar(dir) {
+  const n = CAR_MODELS.length;
+  if (n < 2) return;
+  setCarModel((carModelIdx + dir + n) % n);
+  showCar(carModelIdx, dir);
+  refreshCar();
+}
+prevBtn.addEventListener('click', () => cycleCar(-1));
+nextBtn.addEventListener('click', () => cycleCar(1));
+
+// ---------- Settings panel ----------
+const settingsBtn = $('settingsBtn');
+function toggleSettings(open) {
+  $('settings').classList.toggle('hidden', !open);
+  settingsBtn.setAttribute('aria-expanded', open);
+}
+settingsBtn.addEventListener('click', () => toggleSettings($('settings').classList.contains('hidden')));
+
+window.addEventListener('keydown', (e) => {
+  if (overlay.classList.contains('hidden')) return;
+  if (e.code === 'Escape') toggleSettings(false);
+  else if (e.code === 'ArrowLeft' && !e.repeat) cycleCar(-1);
+  else if (e.code === 'ArrowRight' && !e.repeat) cycleCar(1);
+  else if (e.code === 'Enter' && !e.repeat && !e.target.closest?.('button, a, summary')) startGame();
+});
+
 // ---------- Pickers ----------
 const colorButtons = [...document.querySelectorAll('.color-swatch')];
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
+const langButtons = languages.map(({ id, label, dir }) => {
+  const el = Object.assign(document.createElement('button'), { className: 'chip', textContent: label, lang: id, dir });
+  el.addEventListener('click', () => { setLang(id); refreshPickers(); refreshCar(); });
+  return el;
+});
+$('langPicker').append(...langButtons);
 const glossBtn = $('glossToggle'), qualityBtn = $('qualityToggle');
 
 function refreshPickers() {
+  const color = CAR_COLORS[carColorIdx];
+  document.documentElement.style.setProperty('--accent', `#${color.toString(16).padStart(6, '0')}`);
+  setGaragePaint(color, carGloss);
   colorButtons.forEach((el, i) => el.classList.toggle('selected', i === carColorIdx));
   modeButtons.forEach(el => el.classList.toggle('active', el.dataset.mode === getTimeMode()));
-  glossBtn.textContent = carGloss ? '✨ طلاء لامع' : '🎨 طلاء مطفي';
+  langButtons.forEach(el => {
+    el.classList.toggle('active', el.lang === getLang());
+    el.setAttribute('aria-pressed', el.lang === getLang());
+  });
+  glossBtn.textContent = t(carGloss ? 'glossy' : 'matte');
   glossBtn.classList.toggle('active', !!carGloss);
   const high = getQuality() === 'high';
-  qualityBtn.textContent = high ? '💎 جودة عالية' : '⚡ جودة منخفضة';
+  qualityBtn.textContent = t(high ? 'highQuality' : 'lowQuality');
   qualityBtn.classList.toggle('active', high);
 }
 
@@ -149,7 +219,6 @@ for (const el of modeButtons) {
     setTimeMode(el.dataset.mode);
     resetDayTime();
     refreshPickers();
-    updateDayNight(0); // preview the chosen mode on the menu scene
   });
 }
 glossBtn.addEventListener('click', () => { setCarGloss(carGloss ? 0 : 1); refreshPickers(); });
@@ -158,3 +227,5 @@ qualityBtn.addEventListener('click', () => { setQuality(getQuality() === 'high' 
 // ---------- Initial display ----------
 refreshBest();
 refreshPickers();
+refreshCar();
+showCar(carModelIdx);
