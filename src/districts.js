@@ -1,3 +1,4 @@
+import { t, onLanguageChange } from './i18n.js';
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {elevation,roadCenterX,roadState,road} from './road.js';
@@ -35,19 +36,21 @@ const concrete = batch(new THREE.MeshStandardMaterial({color:0x18223a}), 180);
 const water = batch(new THREE.MeshStandardMaterial({color:0x05698c,metalness:.55,roughness:.2}));
 const rain = batch(new THREE.MeshBasicMaterial({color:0xb7e4ff,transparent:true,opacity:.5}),360);
 const batches = [towers,beams,cliffs,concrete,water,rain];
-const names = ['مدينة النيون','طريق الساحل','نفق الضوء','الممر الجبلي','وسط المدينة'];
+const names = ['neon', 'coast', 'tunnel', 'mountain', 'downtown'];
 const label = document.createElement('small');
 document.getElementById('level').after(label);
-const region = document.createElement('select');
-region.setAttribute('aria-label','منطقة البداية');
-names.forEach(name => region.add(new Option(name)));
-document.querySelector('.settings').prepend(region);
+const region = document.getElementById('region');
+names.forEach(name => region.add(new Option(t(name), name)));
+onLanguageChange(() => {
+  for (const option of region.options) option.textContent = t(option.value);
+  if (last >= 0) label.textContent = t(names[last]);
+});
 region.onchange = () => state.region = region.selectedIndex;
 let last = -1;
 export function districts() {
   const zone = (state.region + state.level-1)%5;
   if (zone !== last) {
-    label.textContent = names[zone];
+    label.textContent = t(names[zone]);
     beams.material.color.set([0xff419a,0x62ffff,0x9b66ff,0xffad52,0x6af0ff][zone]);
     road.material.roughness = zone === 4 ? .23 : .66;
     last = zone;

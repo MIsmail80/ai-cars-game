@@ -13,6 +13,9 @@ export const newBestEl = document.getElementById('newBest');
 export const timerEl = document.getElementById('timer');
 export const levelEl = document.getElementById('level');
 export const nearMissEl = document.getElementById('nearMiss');
+const healthMeter = document.getElementById('healthMeter');
+const healthFill = document.getElementById('healthFill');
+const healthEl = document.getElementById('health');
 export const nitroFillEl = document.getElementById('nitroFill');
 export const bestEl = document.getElementById('best');
 export const bestTimeEl = document.getElementById('bestTime');
@@ -62,6 +65,13 @@ export function updateNitro(dt) {
 // ---------- Per-frame HUD text ----------
 export function updateHud(nitroMul) {
   document.body.classList.toggle('boosting', state.nitroActive);
+  if (healthEl.textContent !== String(state.health)) {
+    healthEl.textContent = state.health;
+    healthMeter.setAttribute('aria-valuenow', state.health);
+    healthFill.style.width = state.health + '%';
+    healthMeter.classList.toggle('low', state.health <= 30);
+    healthMeter.classList.toggle('warning', state.health > 30 && state.health <= 60);
+  }
   scoreEl.textContent = Math.floor(state.score);
   speedEl.textContent = Math.floor(state.speed * nitroMul * 2.4); // fake km/h
   timerEl.textContent = formatTime(state.elapsed);

@@ -1,13 +1,29 @@
+import { t, onLanguageChange } from './i18n.js';
 import { state } from './state.js';
+import { showVehicle } from './player.js';
+import { controlCode } from './input.js';
+import { vehicles } from './vehicles.js';
 
 const profile = JSON.parse(localStorage.getItem('nrGarage') || '{"coins":0,"car":0,"owned":[0],"levels":[0,0,0,0]}');
-const names = ['المحرك','الفرامل','التوجيه','النيترو'];
-const cars = ['AE86','Sprint','GT'];
-const garage = document.querySelector('#garage');
-const shop = document.createElement('div');
-shop.id = 'shop';
-garage.parentElement.after(shop);
+const names = ['engine', 'brakes', 'steering', 'nitro'];
+const shop = document.querySelector('#shop');
+const race = document.querySelector('#startBtn');
+const buy = document.querySelector('#buyBtn');
+const status = document.querySelector('#vehicleStatus');
+const previous = document.querySelector('#previous');
+const next = document.querySelector('#next');
+const number = n => String(n).padStart(2, '0');
+let index = Math.max(0, vehicles.findIndex(car => car.id === profile.car));
+document.querySelector('#total').textContent = number(vehicles.length);
+previous.disabled = next.disabled = vehicles.length === 1;
+
+function refreshBalance() {
+  document.querySelector('#coins').textContent = profile.coins;
+  document.querySelector('#wallet').textContent = t('wallet', { coins: profile.coins });
+}
+
 function save() {
+  refreshBalance();
   localStorage.setItem('nrGarage', JSON.stringify(profile));
 }
 export function award(message, coins = 0) {
@@ -19,50 +35,111 @@ export function award(message, coins = 0) {
   el.textContent = message;
   el.animate([{opacity:1,top:'20%'},{opacity:1,offset:.7},{opacity:0,top:'12%'}],{duration:1400,fill:'forwards'});
 }
-export function setupCar() {
+function setupCar() {
   const [engine, brakes, steering, boost] = profile.levels;
-  state.accel = 22 + engine * 3 + profile.car * 2;
+  state.accel = 22 + engine * 3 + (vehicles[index].acceleration ?? 0);
   state.brake = 55 + brakes * 6;
   state.handling = 11 + steering;
   state.nitroDrain = 35 - boost * 3;
-  state.car = profile.car;
 }
-setupCar();
-function render() {
-  shop.replaceChildren();
-  garage.textContent = 'رجوع';
-  shop.textContent = 'رصيدك ' + profile.coins + ' عملة · تحدي الجولة ٥ تجاوزات مقابل ٥ عملات';
-  function option(text, cost, buy, locked) {
-    const btn = document.createElement('button');
-    btn.textContent = text + (cost ? ' · ' + cost + ' عملات' : '');
-    btn.disabled = locked || profile.coins < cost;
-    btn.onclick = () => {
-      profile.coins -= cost;
-      buy();
+
+function owned(entry) {
+  return !entry.price || profile.owned.includes(entry.id);
+}
+
+let modelStatus = 'loading';
+function refreshVehicleText() {
+  const entry = vehicles[index];
+  const unlocked = owned(entry);
+  if (!unlocked) buy.firstElementChild.textContent = t('buy', { coins: entry.price });
+  const coins = entry.price - profile.coins;
+  if (modelStatus === 'loading') status.textContent = t('loading');
+  else if (modelStatus === 'failed') status.textContent = t(unlocked ? 'fallback' : 'failed');
+  else if (!unlocked && coins > 0) status.textContent = t(coins === 1 ? 'oneMissing' : 'missing', { coins });
+  else status.textContent = '';
+}
+
+async function browse(step) {
+  index = (index + step + vehicles.length) % vehicles.length;
+  const entry = vehicles[index];
+  const unlocked = owned(entry);
+  document.querySelector('#make').textContent = entry.make;
+  const name = document.querySelector('#modelName');
+  name.textContent = entry.name;
+  name.style.setProperty('--fit', (31 / entry.name.length) + 'vw');
+  document.querySelector('#current').textContent = number(index + 1);
+  race.hidden = !unlocked;
+  buy.hidden = unlocked;
+  buy.disabled = race.disabled = true;
+  modelStatus = 'loading';
+  refreshVehicleText();
+  const model = await showVehicle(entry);
+  if (!model) return;
+  modelStatus = model.fallback ? 'failed' : 'ready';
+  refreshVehicleText();
+  document.querySelector('#colorPicker').style.visibility = model.paint ? '' : 'hidden';
+  document.querySelector('#glossToggle').hidden = !model.paint;
+  if (unlocked) {
+    if (profile.car !== entry.id) {
+      profile.car = entry.id;
       save();
-      setupCar();
-      render();
-    };
-    shop.append(btn);
+    }
+    setupCar();
+    race.disabled = false;
+  } else {
+    const missing = entry.price - profile.coins;
+    buy.disabled = missing > 0 || !!model.fallback;
   }
-  cars.forEach((name,i) => {
-    const owned = profile.owned.includes(i);
-    option(name + (profile.car === i ? ' ✓' : ''), owned ? 0 : i * 10, () => {
-      if (!owned) profile.owned.push(i);
-      profile.car = i;
-    }, profile.car === i);
-  });
+}
+
+previous.onclick = () => browse(-1);
+next.onclick = () => browse(1);
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || !state.showroom || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
+  const code = controlCode(e);
+  if (code !== 'ArrowLeft' && code !== 'ArrowRight') return;
+  e.preventDefault();
+  if (!e.repeat && vehicles.length > 1) browse(code === 'ArrowLeft' ? -1 : 1);
+});
+buy.onclick = () => {
+  const entry = vehicles[index];
+  if (owned(entry) || profile.coins < entry.price) return;
+  profile.coins -= entry.price;
+  profile.owned.push(entry.id);
+  save();
+  browse(0);
+};
+
+function renderShop() {
+  shop.replaceChildren();
   names.forEach((name,i) => {
     const level = profile.levels[i];
-    option(name + ' ' + level + '/3',level === 3 ? 0 : 3 * (level+1), () => profile.levels[i]++,level === 3);
+    const cost = 3 * (level + 1);
+    const btn = document.createElement('button');
+    btn.textContent = t(name) + ' ' + level + '/3' + (level < 3 ? ' · ' + t('cost', { coins: cost }) : '');
+    btn.disabled = level >= 3 || profile.coins < cost;
+    btn.onclick = () => {
+      profile.coins -= cost;
+      profile.levels[i]++;
+      save();
+      setupCar();
+      renderShop();
+      const entry = vehicles[index];
+      if (!owned(entry) && profile.coins < entry.price) {
+        buy.disabled = true;
+        refreshVehicleText();
+      }
+    };
+    shop.append(btn);
   });
 }
-garage.onclick = () => {
-  state.preview = !state.preview;
-  document.body.classList.toggle('preview',state.preview);
-  if (state.preview) render();
-  else {
-    shop.replaceChildren();
-    garage.textContent = 'الجراج';
-  }
+document.querySelector('#garage').onclick = () => {
+  renderShop();
+  document.querySelector('#workshop').showModal();
 };
+onLanguageChange(() => {
+  refreshBalance();
+  refreshVehicleText();
+});
+refreshBalance();
+browse(0);

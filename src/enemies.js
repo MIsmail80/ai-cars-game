@@ -57,7 +57,10 @@ export function updateEnemies(move, dt) {
       Math.abs(other.userData.laneOffset-lane)<3 || other.userData.intent === lane);
     const blocked = traffic.some(other => other.position.z < z &&
       Math.abs(other.userData.laneOffset-d.laneOffset)<2.6);
-    d.speed = THREE.MathUtils.damp(d.speed,blocked ? 0 : d.cruise,4,dt);
+    // Let the gap open after a bumper hit before returning to cruise.
+    const recovering = d.recoilTime > 0;
+    if (recovering) d.recoilTime -= dt;
+    d.speed = THREE.MathUtils.damp(d.speed, blocked ? 0 : d.cruise, recovering && !blocked ? 1 : 4, dt);
     d.next -= dt;
     if (d.next <= 0 && z < -95 && traffic.length < 2 && d.intent === d.laneOffset) {
       const choices = LANES.filter(l => Math.abs(l-d.laneOffset) === 4.2 && clear(l));
@@ -78,6 +81,8 @@ export function updateEnemies(move, dt) {
       }
     }
     if (d.intent === d.laneOffset) d.signal.visible = false;
+    d.previousZ = z;
+    d.previousLaneOffset = previous;
     e.position.z += move - d.speed*dt;
     e.position.y = elevation(e.position.z);
     e.position.x = roadCenterX(e.position.z) + d.laneOffset;

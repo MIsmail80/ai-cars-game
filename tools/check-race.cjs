@@ -10,6 +10,275 @@ for (const file of [...fs.readdirSync('src').filter(f=>f.endsWith('.js')).map(f=
 }
 const storage = new Map();
 global.localStorage = {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+// Run the real input handlers without loading Three.js or a browser.
+function checkSteering(state, LANES) {
+  const handlers = {};
+  const target = { addEventListener(type, fn) { handlers[type] = fn; }, setPointerCapture() {} };
+  const timers = new Map();
+  let now = 0, id = 0;
+  function advance(ms) {
+    now += ms;
+    for (const [key, task] of timers) {
+      if (task.time <= now) {
+        timers.delete(key);
+        task.fn();
+      }
+    }
+  }
+  const input = fs.readFileSync('src/input.js','utf8')
+    .replace(/^import .*;$/gm,'').replace(/^export /gm,'');
+  require('node:vm').runInNewContext(input, {
+    window: target, canvas: target, document: {getElementById: () => ({})},
+    state, LANES, innerWidth: 800, Sound: {laneChange() {}},
+    setTimeout(fn, ms) { timers.set(++id, {fn, time: now + ms}); return id; },
+    clearTimeout(key) { timers.delete(key); },
+  });
+  for (const right of [true, false]) {
+    const start = right ? 0 : 2, end = right ? 2 : 0;
+    for (const code of [right ? 'ArrowRight' : 'ArrowLeft', right ? 'KeyD' : 'KeyA', 'pointer']) {
+      const event = { code, button: 0, pointerId: 1, clientX: right ? 750 : 50, preventDefault() {} };
+      const down = () => (code === 'pointer' ? handlers.pointerdown : handlers.keydown)(event);
+      const up = () => (code === 'pointer' ? handlers.pointerup : handlers.keyup)(event);
+      state.targetLane = start;
+      down();
+      assert.equal(state.targetLane, 1);
+      advance(299);
+      if (code !== 'pointer') handlers.keydown({...event, repeat: true});
+      up();
+      advance(500);
+      assert.equal(state.targetLane, 1, 'short press');
+      state.targetLane = start;
+      down();
+      advance(300);
+      assert.equal(state.targetLane, end, 'long press');
+      up();
+      down();
+      up();
+      assert.equal(state.targetLane, end, 'road boundary');
+      state.targetLane = start;
+      down();
+      if (code === 'pointer') handlers.pointercancel(event);
+      else handlers.blur();
+      advance(500);
+      assert.equal(state.targetLane, 1, 'cancelled press');
+    }
+  }
+  handlers.keydown({code:'Numpad4', key:'ArrowLeft', preventDefault() {}});
+  assert.equal(state.targetLane, 0);
+  handlers.keyup({code:'Numpad4', key:'ArrowLeft'});
+  const tap = {code:'KeyD', preventDefault() {}};
+  handlers.keydown(tap);
+  handlers.keyup(tap);
+  handlers.keydown(tap);
+  handlers.keyup(tap);
+  assert.equal(state.targetLane, 2, 'two rapid taps');
+  console.log('Keyboard and pointer taps, holds, cancellation and lane limits passed');
+}
+function checkLanguages() {
+  const picker = { addEventListener(type, fn) { this[type] = fn; } };
+  const html = fs.readFileSync('index.html', 'utf8');
+  const labels = [...html.matchAll(/data-(?:i18n|label|title)="(\w+)"/g)].map(match => match[1]);
+  const document = { documentElement: {}, getElementById: () => picker, querySelectorAll: () => [] };
+  const source = fs.readFileSync('src/i18n.js', 'utf8').replace(/^export /gm, '');
+  function init() {
+    const context = { document, localStorage };
+    require('node:vm').runInNewContext(source, context);
+    return context;
+  }
+  const { t, onLanguageChange } = init();
+  function select(code) {
+    picker.value = code;
+    picker.change();
+  }
+  assert.equal(document.documentElement.dir, 'rtl');
+  assert.equal(t('garage'), 'الجراج');
+  assert.equal(t('buy', { coins: 10 }), 'شراء مقابل 10 عملات');
+  for (const key of labels) assert(t(key), key);
+  select('en');
+  assert.equal(document.documentElement.dir, 'ltr');
+  assert.equal(t('garage'), 'Garage');
+  for (const key of labels) assert(t(key) && !/\p{Script=Arabic}/u.test(t(key)), key);
+  assert.equal(localStorage.getItem('nrLanguage'), 'en');
+  console.log('Arabic default, English labels and text direction passed');
+  return { t, onLanguageChange, select, init };
+}
+
+function checkImpacts(state, resetState, LANES, t) {
+  const enemies = [], obstacles = [], collectibles = [], alerts = [];
+  const source = fs.readFileSync('src/collisions.js','utf8')
+    .replace(/^import .*;$/gm,'').replace(/^export /gm,'');
+  const context = {
+    state, enemies, obstacles, collectibles, LANES, t, nearMissEl: {}, retire() {},
+    player: { position: { x: 0, z: 0 } },
+    award: (message, coins) => alerts.push({ message, coins }),
+    Sound: { noise() {}, nearMiss() {}, collect() {} },
+  };
+  require('node:vm').runInNewContext(source, context);
+  const { checkCollisions, checkNearMiss, checkCollectibles } = context;
+  const car = (z, previousZ, laneOffset = 0, speed = 25) => ({
+    position: { z }, userData: { previousZ, laneOffset, previousLaneOffset: laneOffset, speed }
+  });
+  const pickup = type => {
+    collectibles.push({ position: {x:0, z:0}, userData: {type} });
+    assert(checkCollectibles());
+    assert.equal(collectibles.length, 0);
+    assert(!checkCollectibles(), 'pickup consumed once');
+  };
+
+  for (const sign of [-1, 1]) {
+    resetState();
+    enemies[0] = car(-2, -2.3);
+    state.offset = sign * 2;
+    checkNearMiss();
+    state.offset = sign * 1.8;
+    assert.equal(checkCollisions(sign * 2), false);
+    assert.equal(state.targetLane, sign + 1);
+    assert.equal(Math.sign(state.lateralVel), sign);
+    assert(state.speed > 0 && state.speed < 45);
+    const { speed, health } = state;
+    assert(health < 100 && health > 0);
+    state.offset = 0;
+    assert.equal(checkCollisions(sign * 1.8), false);
+    assert.equal(state.speed, speed);
+    assert.equal(state.health, health, 'one penalty per contact');
+    enemies[0].position.z = 4;
+    checkNearMiss();
+    assert.equal(state.nearMissCount, 0);
+    enemies[0] = car(-3.4, -3.8);
+    state.offset = sign * 1.6;
+    checkCollisions(sign * 1.7);
+    assert.match(alerts.at(-1).message, /Sideswipe/);
+    const before = state.health;
+    enemies.push(car(-3.4, -3.9, state.offset));
+    assert.equal(checkCollisions(state.offset), false, 'rear hit during a scrape');
+    assert(state.health < before, 'another car can deal damage');
+    enemies.length = 0;
+  }
+
+  resetState();
+  enemies.push(car(3.5, 3.7, 0, 50));
+  assert.equal(checkCollisions(0), false, 'traffic coming up behind player');
+  assert.match(alerts.at(-1).message, /Hit from behind/);
+  assert(state.health < 100);
+  enemies[0] = car(-3.5, -3.7);
+  state.offset = 1.35;
+  assert.equal(checkCollisions(1.15), false);
+  assert.match(alerts.at(-1).message, /Rear-end/, 'crossed bumper before moving away');
+
+  function rearImpact(speed, nitroActive = false, type = 'sedan') {
+    resetState();
+    Object.assign(state, { speed, nitroActive });
+    enemies[0] = car(-3.5, -4);
+    enemies[0].userData.type = type;
+    assert.equal(checkCollisions(0), false);
+    assert(state.running && state.health > 0 && state.health < 100);
+    assert(state.speed >= 15 && state.speed < speed && state.impactTimer > 0 && state.lateralVel);
+    assert(enemies[0].userData.speed > state.speed, 'traffic pulls away');
+    return { damage: 100 - state.health, loss: 1 - state.speed / speed, recovery: state.impactTimer };
+  }
+  const gentle = rearImpact(35);
+  const hard = rearImpact(75);
+  assert(hard.damage > gentle.damage && hard.loss > gentle.loss && hard.recovery > gentle.recovery);
+  assert(rearImpact(75, false, 'truck').damage > hard.damage);
+  assert(rearImpact(75, true).damage > hard.damage);
+  const hp = state.health;
+  enemies[0].position.z = -5;
+  checkCollisions(0);
+  enemies[0].position.z = -3.5;
+  checkCollisions(0);
+  assert.equal(state.health, hp, 'brief re-contact is protected');
+  state.elapsed += 2;
+  enemies[0].position.z = -5;
+  checkCollisions(0);
+  enemies[0].position.z = -3.5;
+  checkCollisions(0);
+  assert(state.health < hp, 'new hit after separation');
+  state.health = 1;
+  enemies[0] = car(-3.5, -4);
+  assert.equal(checkCollisions(0), true);
+  assert.equal(state.health, 0);
+
+  resetState();
+  assert.equal(state.health, 100);
+  assert.equal(state.impactTimer, 0);
+  state.health = 48;
+  pickup('repair');
+  assert.equal(state.health, 73);
+  pickup('repair');
+  pickup('repair');
+  assert.equal(state.health, 100);
+  assert.match(alerts.at(-1).message, /\+2$/);
+  pickup('repair');
+  assert.equal(state.health, 100);
+  assert.equal(state.score, 0);
+  pickup('coin');
+  assert.equal(alerts.at(-1).coins, 1);
+  pickup('lightning');
+  assert.equal(state.score, 75);
+
+  resetState();
+  enemies[0] = car(1, .5, 2.2);
+  checkNearMiss();
+  enemies[0].position.z = 4;
+  checkNearMiss();
+  checkNearMiss();
+  assert.equal(state.nearMissCount, 1);
+  assert.equal(state.score, 40);
+  const cone = () => obstacles.push({position:{z:-1}, userData:{laneOffset:0, obstacleType:'cone'}});
+  cone();
+  state.speed = 15;
+  assert.equal(checkCollisions(0), false);
+  assert.equal(state.speed, 15);
+  assert(state.health < 100 && state.health > 100 - gentle.damage);
+  assert.equal(obstacles.length, 0);
+  assert.match(alerts.at(-1).message, /Cone hit/);
+  cone();
+  state.health = 1;
+  assert.equal(checkCollisions(0), true);
+  assert.equal(state.health, 0);
+  resetState();
+  console.log('Weighted hits, recovery, repeat contact, zero health, repairs and pickups passed');
+}
+
+async function checkGarage(vehicles, language) {
+  const dom = {};
+  const document = {querySelector: key => dom[key] ??= {style: {setProperty() {}}, firstElementChild: {}}};
+  const profile = {coins: 15, car: 0, owned: [0], levels: [1,0,0,0]};
+  localStorage.setItem('nrGarage', JSON.stringify(profile));
+  const saved = () => JSON.parse(localStorage.getItem('nrGarage'));
+  const garage = fs.readFileSync('src/garage.js','utf8')
+    .replace(/^import .*;$/gm,'').replace(/^export /gm,'');
+  const state = {};
+  require('node:vm').runInNewContext(garage, {
+    document, localStorage, state, vehicles, ...language, window: {addEventListener() {}},
+    showVehicle: () => ({paint: {}}),
+  });
+  await Promise.resolve();
+  assert.equal(dom['#startBtn'].disabled, false);
+  await dom['#next'].onclick();
+  assert.equal(dom['#startBtn'].hidden, true);
+  assert.deepEqual(saved(), profile, 'preview does not spend or equip');
+  assert.equal(dom['#buyBtn'].disabled, false);
+  dom['#buyBtn'].onclick();
+  await Promise.resolve();
+  assert.equal(dom['#startBtn'].disabled, false);
+  assert.deepEqual(saved(), {...profile, car:1, coins:5, owned:[0,1]});
+  assert.equal(state.accel, 27, 'engine upgrade and Sprint bonus');
+  await dom['#next'].onclick();
+  assert.equal(dom['#buyBtn'].disabled, true);
+  assert.equal(saved().car, 1);
+  assert.equal(dom['#buyBtn'].firstElementChild.textContent, 'Buy for 20 coins');
+  assert.equal(dom['#vehicleStatus'].textContent, 'You need 15 more coins');
+  language.select('ar');
+  assert.equal(dom['#vehicleStatus'].textContent, 'العملات المطلوبة لإتمام الشراء · 15');
+  assert.equal(dom['#wallet'].textContent, 'رصيد العملات · 5');
+  assert.equal(saved().car, 1);
+  language.select('en');
+  assert.equal(language.init().t('garage'), 'Garage', 'saved language on reload');
+  await dom['#next'].onclick();
+  assert.equal(saved().car, 0, 'wrap to Toyota');
+  console.log('Garage preview, unlock, saved selection and wraparound passed');
+}
 async function check() {
   const source = fs.readFileSync('src/state.js','utf8');
   const {state,resetState,saveBest} = await import('data:text/javascript,'+encodeURIComponent(source));
@@ -21,5 +290,17 @@ async function check() {
   resetState();
   assert.deepEqual([state.offset,state.speed,state.boostTap,state.combo,state.nitro,state.paused,state.region],[0,45,0,0,100,false,3]);
   console.log('Module syntax, best records and race reset passed');
+  const load = file => import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(file,'utf8')));
+  const { LANES } = await load('src/config.js');
+  checkSteering(state, LANES);
+  const { vehicles } = await load('src/vehicles.js');
+  assert.equal(new Set(vehicles.map(v => v.id)).size, vehicles.length);
+  for (const entry of vehicles) {
+    if (entry.file) assert(fs.existsSync(entry.file), entry.file);
+  }
+  console.log('Vehicle ids and model paths passed');
+  const language = checkLanguages();
+  checkImpacts(state, resetState, LANES, language.t);
+  await checkGarage(vehicles, language);
 }
 check().catch(err=>{ console.error(err);process.exitCode=1; });

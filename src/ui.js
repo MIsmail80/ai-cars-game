@@ -1,16 +1,17 @@
+import { t, onLanguageChange } from './i18n.js';
 // ============================================================
 //  UI — overlays, start/game-over/pause flow, customization pickers
 // ============================================================
 
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad } from './road.js';
-import { resetPlayer, setCarColor, setCarGloss, applyCarCustomization, carColorIdx, carGloss } from './player.js';
+import { resetPlayer, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
 import { updateSceneColors, resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
 import { formatTime, finalScoreEl, newBestEl, bestEl, bestTimeEl, refreshBestDisplay } from './hud.js';
-import { setTogglePause } from './input.js';
+import { resetInput, setTogglePause } from './input.js';
 import { Sound } from '../sound.js';
 
 const overlay = document.getElementById('overlay');
@@ -25,6 +26,7 @@ export function togglePause() {
   pauseOverlay.classList.toggle('hidden', !state.paused);
   pauseBtn.classList.toggle('hidden', state.paused);
   if (state.paused) {
+    resetInput();
     Sound.stopEngine();
   } else {
     Sound.resume();
@@ -38,18 +40,26 @@ pauseBtn.addEventListener('click', togglePause);
 
 // ---------- Mute ----------
 const muteBtn = document.getElementById('muteBtn');
+function refreshMuteLabel() {
+  muteBtn.title = t(muteBtn.getAttribute('aria-pressed') === 'true' ? 'unmute' : 'mute');
+  muteBtn.setAttribute('aria-label', muteBtn.title);
+}
 muteBtn.addEventListener('click', () => {
   Sound.init();
   const muted = Sound.toggleMute();
-  muteBtn.textContent = muted ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-pressed', String(muted));
+  refreshMuteLabel();
 });
 
 // ---------- Start / Game over ----------
 export function startGame() {
   document.body.className = 'playing';
+  for (const animation of document.getElementById('reward').getAnimations()) animation.cancel();
+  document.getElementById('reward').textContent = '';
   document.getElementById('level').textContent = '1';
   document.getElementById('nearMiss').textContent = '0';
-  if (state.preview) document.getElementById('garage').click();
+  resetInput();
+  state.showroom = false;
   resetState();
   resetRoad();
   resetPlayer();
@@ -75,6 +85,7 @@ export function startGame() {
 
 export function gameOver() {
   document.body.className = '';
+  resetInput();
   state.running = false;
   state.paused = false;
   pauseOverlay.classList.add('hidden');
@@ -99,7 +110,7 @@ export function gameOver() {
   } else {
     newBestEl.classList.add('hidden');
   }
-  document.getElementById('records').textContent = 'أفضل نتيجة ' + state.best + '  ·  أفضل وقت ' + formatTime(state.bestTime);
+  document.getElementById('records').textContent = t('best') + ' ' + state.best + '  ·  ' + t('bestTime') + ' ' + formatTime(state.bestTime);
   refreshBestDisplay();
 
   setTimeout(() => gameoverEl.classList.remove('hidden'), 600);
@@ -115,8 +126,10 @@ const glossToggleEl = document.getElementById('glossToggle');
 function refreshCustomizationUI() {
   colorPickerEl.querySelectorAll('.color-swatch').forEach((el, i) => {
     el.classList.toggle('selected', i === carColorIdx);
+    el.setAttribute('aria-pressed', String(i === carColorIdx));
   });
-  glossToggleEl.textContent = carGloss === 1 ? '✨ تلميع: مفعّل' : '🎨 تلميع: مطفي';
+  glossToggleEl.textContent = t(carGloss ? 'gloss' : 'matte');
+  glossToggleEl.setAttribute('aria-pressed', String(!!carGloss));
 }
 
 colorPickerEl.querySelectorAll('.color-swatch').forEach((el) => {
@@ -135,25 +148,33 @@ glossToggleEl.addEventListener('click', () => {
 const timeModePickerEl = document.getElementById('timeModePicker');
 
 function refreshTimeModeUI() {
-  timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
+  timeModePickerEl.querySelectorAll('[data-mode]').forEach((el) => {
     el.classList.toggle('active', el.dataset.mode === getTimeMode());
   });
 }
 
-timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
+timeModePickerEl.querySelectorAll('[data-mode]').forEach((el) => {
   el.addEventListener('click', () => {
     setTimeMode(el.dataset.mode);
     refreshTimeModeUI();
-    updateDayNight(0); // preview the chosen mode on the menu scene
+    updateDayNight(0);
   });
 });
+
+document.getElementById('optionsBtn').onclick = () => document.getElementById('options').showModal();
 
 // ---------- Initial display ----------
 refreshBestDisplay();
 refreshTimeModeUI();
-refreshCustomizationUI();
+function refreshLabels() {
+  refreshMuteLabel();
+  refreshCustomizationUI();
+}
+onLanguageChange(refreshLabels);
+refreshLabels();
 document.getElementById('home').onclick = () => {
   gameoverEl.classList.add('hidden');
+  state.showroom = true;
   overlay.classList.remove('hidden');
   state.offset = state.speed = state.lateralVel = 0;
   state.level = 1;

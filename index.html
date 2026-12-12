@@ -17,113 +17,161 @@
 <body>
   <div id="hud">
     <div class="hud-box">
-      <span class="hud-label">النقاط</span>
+      <span class="hud-label" data-i18n="score"></span>
       <span id="score">0</span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">السرعة</span>
+      <span class="hud-label" data-i18n="speed"></span>
       <span id="speed">0</span>
-      <span class="hud-unit">كم/س</span>
+      <span class="hud-unit" data-i18n="unit"></span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">المستوى</span>
+      <span class="hud-label" data-i18n="level"></span>
       <span id="level">1</span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">الوقت</span>
+      <span class="hud-label" data-i18n="time"></span>
       <span id="timer">00:00</span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">أفضل نتيجة</span>
+      <span class="hud-label" data-i18n="best"></span>
       <span id="best">0</span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">أفضل وقت</span>
+      <span class="hud-label" data-i18n="bestTime"></span>
       <span id="bestTime">--:--</span>
     </div>
     <div class="hud-box">
-      <span class="hud-label">مرور قريب</span>
+      <span class="hud-label" data-i18n="nearMiss"></span>
       <span id="nearMiss">0</span>
     </div>
     <div class="hud-box nitro-box">
-      <span class="hud-label">نيترو</span>
+      <div id="healthMeter" role="meter" data-label="health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="health-label"><span data-i18n="health"></span><b id="health">100</b></div>
+        <div class="health-bar"><div id="healthFill"></div></div>
+      </div>
+      <span class="hud-label" data-i18n="nitro"></span>
       <div class="nitro-bar"><div id="nitroFill" class="nitro-fill"></div></div>
     </div>
   </div>
 
-  <div id="overlay" class="overlay">
-    <div class="panel">
-      <h1 class="title">NIGHT&nbsp;RACER</h1>
-      <p class="subtitle">تخطّى السيارات واجمع العملات قبل الاصطدام</p>
-      <details class="help"><summary>طريقة اللعب</summary>
-        الأسهم أو WASD للقيادة · Space للنيترو · C للكاميرا · P للإيقاف
-        <br>المس جانبي الطريق لتغيير الحارة واضغط مطولًا على النيترو.
-        <br>تخطَّ السيارات عن قرب خلال ٥ ثوانٍ لمضاعفة النقاط.
-      </details>
-      <div class="customize">
-        <p class="customize-title">🌙 اختر وقت الجولة</p>
-        <div id="timeModePicker" class="time-mode-picker">
-          <button class="time-mode-btn" data-mode="night">🌙 ليل</button>
-          <button class="time-mode-btn" data-mode="day">☀️ نهار</button>
-          <button class="time-mode-btn" data-mode="cycle">🌗 ليل ونهار</button>
-        </div>
+  <main id="overlay" class="overlay">
+    <header class="menu-head" dir="ltr">
+      <div class="brand" aria-label="Night Racer">
+        <svg viewBox="0 0 160 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+          <path d="M3 41 24 3H41L57 26 70 3H86L65 41H48L32 18 19 41Z"/>
+          <path d="M77 41 90 18H131L134 13H93L99 3H145Q161 3 153 17L150 22Q147 28 134 28L144 41H123L114 28H101L94 41Z"/>
+        </svg>
+        NIGHT RACER
       </div>
-      <div class="customize">
-        <p class="customize-title">🎨 خصّص سيارتك</p>
-        <div id="colorPicker" class="color-picker">
-          <button class="color-swatch" data-idx="0" style="background:#00e5ff" title="سماوي"></button>
-          <button class="color-swatch" data-idx="1" style="background:#ff3355" title="أحمر"></button>
-          <button class="color-swatch" data-idx="2" style="background:#ffaa00" title="برتقالي"></button>
-          <button class="color-swatch" data-idx="3" style="background:#9d4dff" title="بنفسجي"></button>
-          <button class="color-swatch" data-idx="4" style="background:#33ff88" title="أخضر"></button>
-          <button class="color-swatch" data-idx="5" style="background:#ff66cc" title="وردي"></button>
-          <button class="color-swatch" data-idx="6" style="background:#ffee00" title="أصفر"></button>
-          <button class="color-swatch" data-idx="7" style="background:#ffffff" title="أبيض"></button>
+      <nav data-label="gameMenu">
+        <button class="cut" id="optionsBtn" data-label="options" data-title="options">
+          <svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>
+        </button>
+        <button class="cut" id="garage" data-label="garage">
+          <svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg><span data-i18n="garage"></span>
+        </button>
+        <select id="language" data-label="language" data-title="language">
+          <option value="ar" lang="ar">العربية</option>
+          <option value="en" lang="en">English</option>
+        </select>
+        <span class="balance" data-title="balance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m13 7-4 6h5l-3 5"/></svg><b id="coins">0</b></span>
+      </nav>
+    </header>
+    <h1 data-i18n="choose"></h1>
+    <div id="stage" aria-hidden="true"></div>
+    <section class="selector" data-label="selection">
+      <div class="carousel" dir="ltr">
+        <button id="previous" class="cut" data-label="previous"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <div class="identity" aria-live="polite">
+          <div id="make"></div>
+          <h2 id="modelName"></h2>
+          <div class="counter"><b id="current"></b><i></i><span id="total"></span></div>
         </div>
-        <button id="glossToggle" class="gloss-btn">🎨 تلميع: مطفي</button>
+        <button id="next" class="cut" data-label="next"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <div dir="ltr" id="colorPicker" class="color-picker">
+          <button class="color-swatch" data-idx="0" style="background:#00e5ff" data-title="cyan"></button>
+          <button class="color-swatch" data-idx="1" style="background:#ff3355" data-title="red"></button>
+          <button class="color-swatch" data-idx="2" style="background:#ffaa00" data-title="orange"></button>
+          <button class="color-swatch" data-idx="3" style="background:#9d4dff" data-title="purple"></button>
+          <button class="color-swatch" data-idx="4" style="background:#33ff88" data-title="green"></button>
+          <button class="color-swatch" data-idx="5" style="background:#ff66cc" data-title="pink"></button>
+          <button class="color-swatch" data-idx="6" style="background:#ffee00" data-title="yellow"></button>
+          <button class="color-swatch" data-idx="7" style="background:#ffffff" data-title="white"></button>
+        </div>
+      <div class="action">
+        <button id="startBtn" disabled><span data-i18n="start"></span></button>
+        <button id="buyBtn" hidden><span></span></button>
+        <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </div>
+      <p id="vehicleStatus" role="status"></p>
+    </section>
+    <dialog id="options">
+      <form method="dialog"><button data-label="close">×</button></form>
+      <h2 data-i18n="settings"></h2>
+      <div id="timeModePicker" class="time-mode-picker">
+        <button data-mode="night" data-i18n="night"></button>
+        <button data-mode="day" data-i18n="day"></button>
+        <button data-mode="cycle" data-i18n="cycle"></button>
       </div>
       <div class="settings">
-        <label>الجودة <select id="quality"><option>منخفضة</option><option selected>متوسطة</option><option>عالية</option></select></label>
-        <button id="garage">الجراج</button>
+        <label><span data-i18n="region"></span> <select id="region"></select></label>
+        <label><span data-i18n="quality"></span> <select id="quality"><option data-i18n="low"></option><option selected data-i18n="medium"></option><option data-i18n="high"></option></select></label>
+        <button id="glossToggle"></button>
       </div>
-      <button id="startBtn">ابدأ اللعب</button>
-      <p class="hint">تجنّب السيارات واجمع أكبر عدد من النقاط!</p>
-      <p class="credits">سيارة اللاعب: Toyota AE86 بواسطة <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> (رخصة CC-BY 3.0)</p>
-    </div>
-  </div>
+      <h3 data-i18n="how"></h3>
+      <p data-i18n="steerHelp"></p>
+      <p data-i18n="keysHelp"></p>
+      <p data-i18n="comboHelp"></p>
+      <p data-i18n="collisionHelp"></p>
+      <p class="credits"><span data-i18n="credit"></span> <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> <span data-i18n="license"></span></p>
+    </dialog>
+    <dialog id="workshop">
+      <form method="dialog"><button data-label="close">×</button></form>
+      <h2 data-i18n="garage"></h2>
+      <p id="wallet"></p>
+      <div id="shop"></div>
+      <p data-i18n="challenge"></p>
+    </dialog>
+  </main>
 
   <div id="gameover" class="overlay hidden">
     <div class="panel">
-      <h1 class="title small">انتهت اللعبة</h1>
-      <p class="subtitle">نتيجتك: <span id="finalScore">0</span></p>
+      <h1 class="title small" data-i18n="gameOver"></h1>
+      <p class="damage-summary" data-i18n="damaged"></p>
+      <p class="subtitle"><span data-i18n="yourScore"></span> <span id="finalScore">0</span></p>
       <div class="stats">
-        <div class="stat-box"><span class="stat-label">سيارات مُتجاوزة</span><span id="statCars" class="stat-value">0</span></div>
-        <div class="stat-box"><span class="stat-label">أطول مسافة (م)</span><span id="statDistance" class="stat-value">0</span></div>
-        <div class="stat-box"><span class="stat-label">أعلى سرعة (كم/س)</span><span id="statTopSpeed" class="stat-value">0</span></div>
+        <div class="stat-box"><span class="stat-label" data-i18n="cars"></span><span id="statCars" class="stat-value">0</span></div>
+        <div class="stat-box"><span class="stat-label" data-i18n="distance"></span><span id="statDistance" class="stat-value">0</span></div>
+        <div class="stat-box"><span class="stat-label" data-i18n="topSpeed"></span><span id="statTopSpeed" class="stat-value">0</span></div>
       </div>
-      <p id="newBest" class="newbest hidden">🏆 رقم قياسي جديد!</p>
-      <p id="records"></p><button id="home">القائمة</button>
-      <button id="restartBtn">العب مرة أخرى</button>
+      <p id="newBest" class="newbest hidden" data-i18n="record"></p>
+      <p id="records"></p><button id="home" data-i18n="menu"></button>
+      <button id="restartBtn" data-i18n="restart"></button>
     </div>
   </div>
 
-  <button id="pauseBtn" class="hidden" title="إيقاف مؤقت (P)">⏸️</button>
+  <button id="pauseBtn" class="hidden" data-title="pause" data-label="pause">⏸️</button>
 
   <div id="pauseOverlay" class="overlay hidden">
     <div class="panel">
-      <h1 class="title small">⏸️ إيقاف مؤقت</h1>
-      <p class="subtitle">اللعبة متوقفة — خد نفس وارجع للسباق!</p>
-      <button id="resumeBtn">▶️ استكمال اللعب</button>
-      <p class="hint">أو اضغط P / Esc للمتابعة</p>
+      <h1 class="title small" data-i18n="paused"></h1>
+      <p class="subtitle" data-i18n="break"></p>
+      <button id="resumeBtn" data-i18n="resume"></button>
+      <p class="hint" data-i18n="resumeHint"></p>
     </div>
   </div>
 
-  <button id="muteBtn" title="كتم الصوت">🔊</button>
+  <button id="muteBtn" class="cut" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+  </button>
 
   <output id="reward"></output>
-  <button id="boost">نيترو</button>
-  <button id="view">كاميرا</button>
+  <button id="boost" data-i18n="nitro"></button>
+  <button id="view" data-i18n="camera"></button>
   <canvas id="game"></canvas>
+  <script type="module" src="src/i18n.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
+import { t } from './i18n.js';
 import { districts } from './districts.js';
-import { showVehicle } from './player.js';
+import { renderShowroom } from './showroom.js';
 import { award } from './garage.js';
 // ============================================================
 //  Main — entry point & game loop (wires all modules together)
@@ -12,8 +13,8 @@ import { updateRoadGeometry, updateRoad, updateScenery } from './road.js';
 import { updatePlayer } from './player.js';
 import { updateCamera, updateCrashShake } from './camera.js';
 import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
-import { spawnObstacle, updateObstacles } from './obstacles.js';
-import { spawnCollectible, updateCollectibles } from './collectibles.js';
+import { obstacles, spawnObstacle, updateObstacles } from './obstacles.js';
+import { spawnCollectible, spawnRepair, updateCollectibles } from './collectibles.js';
 import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss } from './collisions.js';
 import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateNitro, updateHud, levelEl } from './hud.js';
@@ -48,6 +49,15 @@ function handleSpawning(dt) {
     state.collectibleTimer = 0;
     spawnCollectible();
   }
+
+  // Repairs do not replace coins or lightning. Start offering them after damage.
+  if (state.health === 100) state.repairTimer = 1.5;
+  else {
+    state.repairTimer -= dt;
+    if (state.repairTimer <= 0) {
+      state.repairTimer = spawnRepair(enemies, obstacles) ? 8 : .5;
+    }
+  }
 }
 
 // ---------- One gameplay frame ----------
@@ -59,6 +69,7 @@ function update(dt) {
   const nitroMul = state.nitroActive ? state.nitroBoost : 1;
 
   // player: speed, steering, wheels
+  const previousOffset = state.offset;
   updatePlayer(dt);
 
   // world scroll (road geometry, texture, poles)
@@ -73,7 +84,7 @@ function update(dt) {
     // an enemy passed the player
     state.score += 10;
     state.carsPassed++;
-    if (state.carsPassed === 5) award('اكتمل التحدي · +٥ عملات',5);
+    if (state.carsPassed === 5) award(t('completed'), 5);
     Sound.passCar();
   }
   updateObstacles(move);
@@ -98,7 +109,7 @@ function update(dt) {
   updateDayNight(dt);
 
   // collisions & pickups
-  if (checkCollisions()) {
+  if (checkCollisions(previousOffset)) {
     gameOver();
     return;
   }
@@ -112,6 +123,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
 
+  if (state.showroom) return renderShowroom();
   if (state.running && !state.paused) {
     const steps = Math.ceil(dt * 90);
     for (let i = 0; i < steps && state.running; i++) update(dt / steps);
@@ -119,7 +131,7 @@ function animate() {
     updateHud(multiplier);
     Sound.updateEngine((state.speed * multiplier - 15) / (state.maxSpeed * state.nitroBoost - 15));
   } else if (!state.paused) {
-    // idle scene drift on the menu / game-over screen
+    // idle scene drift on the game-over screen
     if (state.shake > 0) {
       const creep = dt * state.speed * .1 * state.shake;
       updateRoad(creep, dt*.1);
@@ -133,7 +145,6 @@ function animate() {
 
   if (!state.paused) updateRoadGeometry();
   districts();
-  showVehicle();
   updateCamera(dt);
   updateCrashShake(dt);
   renderFrame(dt);

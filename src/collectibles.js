@@ -1,5 +1,5 @@
 // ============================================================
-//  Collectibles — lightning bolts and coins
+//  Collectibles — lightning bolts, coins and repairs
 // ============================================================
 
 import * as THREE from 'three';
@@ -12,7 +12,18 @@ export const collectibles = [];
 function buildCollectible(type) {
   const group = new THREE.Group();
 
-  if (type === 'lightning') {
+  if (type === 'repair') {
+    // A bright, forward-facing first-aid marker stays legible against sky and road.
+    const green = new THREE.MeshBasicMaterial({ color: 0x40ff9d });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(.83, 32),
+      new THREE.MeshBasicMaterial({ color: 0x05372f }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.82, .06, 8, 32), green);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(1.16, .34, .12), green);
+    cross.position.z = .08;
+    const upright = cross.clone();
+    upright.rotation.z = Math.PI / 2;
+    group.add(disc, rim, cross, upright);
+  } else if (type === 'lightning') {
     const shape = new THREE.Shape();
     shape.moveTo(0, 0);
     shape.lineTo(0.3, 0.8);
@@ -59,8 +70,24 @@ function buildCollectible(type) {
 export function spawnCollectible() {
   const lane = LANES[Math.floor(Math.random() * LANES.length)];
   const type = COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
+  addCollectible(type, lane, SPAWN_Z - Math.random() * 60);
+}
+
+export function spawnRepair(enemies, obstacles) {
+  const z = -110;
+  const nearby = [...enemies, ...obstacles, ...collectibles].filter(o => Math.abs(o.position.z - z) < 18);
+  const free = LANES.filter(lane => !nearby.some(o => Math.abs(o.userData.laneOffset - lane) < 2));
+  if (!free.length) return false;
+  // Avoid hiding the marker directly behind a nearby vehicle.
+  const visible = free.filter(lane => !enemies.some(e => e.position.z > z && e.position.z < 0 &&
+    Math.abs(e.userData.laneOffset - lane) < 2));
+  const lanes = visible.length ? visible : free;
+  addCollectible('repair', lanes[Math.floor(Math.random() * lanes.length)], z);
+  return true;
+}
+
+function addCollectible(type, lane, z) {
   const collectible = buildCollectible(type);
-  const z = SPAWN_Z - Math.random() * 60;
   collectible.position.set(roadCenterX(z) + lane, 1.5, z);
   collectible.userData.type = type;
   collectible.userData.laneOffset = lane;
@@ -74,7 +101,10 @@ export function updateCollectibles(move, dt) {
     c.position.z += move;
     c.position.y = 1.5 + elevation(c.position.z);
     c.position.x = roadCenterX(c.position.z) + c.userData.laneOffset;
-    c.rotation.y += dt * 2;
+    if (c.userData.type === 'repair') {
+      c.userData.age = (c.userData.age || 0) + dt;
+      c.position.y += .15 * Math.sin(c.userData.age * 4);
+    } else c.rotation.y += dt * 2;
     if (c.position.z > DESPAWN_Z) {
       retire(c);
       collectibles.splice(i, 1);

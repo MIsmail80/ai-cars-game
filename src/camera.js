@@ -17,14 +17,6 @@ window.addEventListener('keydown', e => {
 export function updateCamera(dt) {
   if (state.paused) return;
   const damp = THREE.MathUtils.damp;
-  if (state.preview) {
-    const angle = performance.now() * .00045;
-    camera.position.set(5 * Math.sin(angle), 2, 5 * Math.cos(angle));
-    camera.lookAt(0,.8,0);
-    if (innerWidth > 690) camera.rotateY(-.37);
-    else camera.rotateX(-.38);
-    return;
-  }
   const hood = mode === 2;
   const speed = THREE.MathUtils.clamp((state.speed - 15) / 70, 0, 1);
   follow = damp(follow, state.offset * .66, 7, dt);
