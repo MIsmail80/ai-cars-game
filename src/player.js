@@ -41,7 +41,7 @@ let playerBodyMat = null;
 export function applyCarCustomization() {
   if (playerModel && playerBodyMat) {
     playerBodyMat.color = new THREE.Color(CAR_COLORS[carColorIdx]);
-    playerBodyMat.roughness = carGloss === 1 ? 0.12 : 0.55;
+    playerBodyMat.roughness = carGloss === 1 ? 0.24 : 0.55;
     playerBodyMat.metalness = carGloss === 1 ? 0.9 : 0.4;
     return;
   }
@@ -61,6 +61,13 @@ player.add(underGlow);
 setUnderGlow(underGlow);
 
 // ---------- GLB model loading ----------
+const brakeGlow = new THREE.PointLight(0xff1424, 0, 4);
+brakeGlow.position.set(0, .6, 2.4);
+const exhaust = new THREE.PointLight(0x36bcff, 0, 5);
+exhaust.position.set(-.6, .28, 2.4);
+const headlights = new THREE.SpotLight(0xfff5dc, 42, 32, .52, .65);
+headlights.position.set(0, .85, -2);
+headlights.target.position.set(0, 0, -10);
 const loader = new GLTFLoader();
 loader.load('models/toyota_ae86.glb', (gltf) => {
   const model = gltf.scene;
@@ -100,42 +107,29 @@ loader.load('models/toyota_ae86.glb', (gltf) => {
     bodyMesh.material = playerBodyMat;
   }
 
-  for (const w of glbWheels) w.visible = false;
-
   for (const child of [...player.children]) {
-    if (child.isMesh) child.visible = false;
+    if (!child.isLight && !variants.includes(child)) child.visible = false;
   }
-  player.add(wrapper);
-  playerModel = wrapper;
-
-  // Re-apply ground alignment
-  wrapper.updateMatrixWorld(true);
-  const box3 = new THREE.Box3().setFromObject(wrapper);
-  wrapper.position.y -= box3.min.y;
-
-  // Procedural wheels on the player group
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
-  const wheelPositions = [
-    [-0.85, 0.32, -1.3, true],
-    [ 0.85, 0.32, -1.3, true],
-    [-0.85, 0.32,  1.3, false],
-    [ 0.85, 0.32,  1.3, false],
-  ];
+  // Keep wheel meshes in vehicle space while the suspension moves the shell.
+  const rig = new THREE.Group();
+  rig.add(wrapper);
   player.userData.wheels = [];
   player.userData.wheelPivots = [];
-  for (const [x, y, z, steerable] of wheelPositions) {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, y, z);
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.castShadow = true;
-    pivot.add(w);
-    player.add(pivot);
-    player.userData.wheels.push(w);
-    if (steerable) player.userData.wheelPivots.push(pivot);
+  for (const mesh of glbWheels) {
+    const bounds = new THREE.Box3().setFromObject(mesh, true);
+    const pivot = new THREE.Group(), axle = new THREE.Group();
+    bounds.getCenter(pivot.position);
+    axle.userData.radius = Math.max(0.1, (bounds.max.y - bounds.min.y) / 2);
+    rig.add(pivot);
+    pivot.add(axle);
+    axle.attach(mesh);
+    player.userData.wheels.push(axle);
+    if (pivot.position.z < 0) player.userData.wheelPivots.push(pivot);
   }
-
+  player.add(brakeGlow, exhaust, headlights, headlights.target);
+  player.userData.rig = rig;
+  player.add(rig);
+  playerModel = wrapper;
   applyCarCustomization();
 }, undefined, (err) => {
   console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
@@ -145,6 +139,11 @@ loader.load('models/toyota_ae86.glb', (gltf) => {
 export function resetPlayer() {
   player.position.set(0, 0, 0);
   player.rotation.set(0, 0, 0);
+  for (const model of [playerModel,...variants]) {
+    if (model) model.rotation.x = model.rotation.z = 0;
+  }
+  brakeGlow.intensity = .45;
+  exhaust.intensity = 0;
 }
 
 // ---------- Per-frame player update ----------
@@ -190,28 +189,51 @@ export function updatePlayer(dt) {
   if (state.oilTimer > 0) state.oilTimer -= dt;
   const slippery = state.oilTimer > 0;
 
-  const targetX = roadCenterX(player.position.z) + LANES[state.targetLane];
-  const dx = targetX - player.position.x;
-
-  // Smooth steering: critically-damped spring toward the target lane.
-  const stiffness = slippery ? 25 : 90;
-  const damping = 2 * Math.sqrt(stiffness); // critical damping = no overshoot
-  state.lateralVel += (dx * stiffness - state.lateralVel * damping) * dt;
-  player.position.x += state.lateralVel * dt;
-  // snap when very close to avoid endless micro-oscillation
-  if (Math.abs(dx) < 0.01 && Math.abs(state.lateralVel) < 0.05) {
-    player.position.x = targetX;
-    state.lateralVel = 0;
-  }
-
-  // car tilt while changing lanes (extra wobble on oil)
-  const wobble = slippery ? Math.sin(state.elapsed * 25) * 0.12 : 0;
-  player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -dx * 0.06 + wobble, 0.2);
-  player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, -state.lateralVel * 0.02, 0.2);
+  const target = LANES[state.targetLane];
+  const omega = slippery ? 5 : state.handling;
+  const error = state.offset - target;
+  const decay = Math.exp(-omega * dt);
+  const impulse = state.lateralVel + omega * error;
+  state.offset = target + (error + impulse * dt) * decay;
+  state.lateralVel = (state.lateralVel - omega * impulse * dt) * decay;
+  player.position.x = roadCenterX(0) + state.offset;
+  const turn = Math.atan2(roadCenterX(-5) - roadCenterX(0), 5);
+  const steer = THREE.MathUtils.clamp(state.lateralVel * .013, -.23, .23);
+  const damp = THREE.MathUtils.damp;
+  player.rotation.y = damp(player.rotation.y, -turn - steer, 14, dt);
+  const shell = variants[state.car] || playerModel || player;
+  shell.rotation.z = damp(shell.rotation.z, steer * .32 +
+    (slippery ? Math.sin(state.elapsed * 14) * .065 : 0), 10, dt);
+  shell.rotation.x = damp(shell.rotation.x, braking ? -.038 :
+    state.nitroActive ? .035 : accelerating ? .018 : 0, 8, dt);
+  brakeGlow.intensity = braking ? 6 : .45;
+  exhaust.intensity = state.nitroActive ? 8 : 0;
 
   // wheels: spin around X (axle) and steer the front pivots around Y
   const move = state.speed * (state.nitroActive ? state.nitroBoost : 1) * dt;
   const steerAngle = THREE.MathUtils.clamp(-state.lateralVel * 0.02, -0.5, 0.5);
-  for (const w of player.userData.wheels || []) w.rotation.x -= move * 0.6;
+  for (const w of (variants[state.car] || player).userData.wheels || []) w.rotation.x -= move / (w.userData.radius || .32);
   for (const p of player.userData.wheelPivots || []) p.rotation.y = steerAngle;
+}
+const variants = [null, buildCar(0xff7421), buildCar(0x80e4ff)];
+variants.slice(1).forEach((car,i) => {
+  car.visible = false;
+  car.scale.set(.96, i ? 1.08 : .8, i ? 1 : .92);
+  if (i) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.2,.1,.42),new THREE.MeshStandardMaterial({color:0x172132}));
+    wing.position.set(0,1.55,1.9);
+    car.add(wing);
+  }
+  player.add(car);
+});
+export function showVehicle() {
+  if (!playerModel) return;
+  player.userData.rig.visible = !state.car;
+  variants.slice(1).forEach((car,i) => {
+    car.visible = state.car === i+1;
+    if (car.visible) {
+      car.userData.paint.color.setHex(CAR_COLORS[carColorIdx]);
+      car.userData.paint.roughness = carGloss ? .28 : .55;
+    }
+  });
 }

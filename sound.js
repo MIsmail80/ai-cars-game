@@ -65,7 +65,8 @@ export const Sound = {
   updateEngine(speed) {
     if (!this.engineOsc) return;
     const t = this.ctx.currentTime;
-    const freq = 50 + speed * 130;
+    const gear = Math.min(5,Math.floor(speed * 6));
+    const freq = 52 + gear * 10 + (speed * 6 - gear) * 68;
     this.engineOsc.frequency.setTargetAtTime(freq, t, 0.1);
     this.engineOsc2.frequency.setTargetAtTime(freq / 2, t, 0.1);
     this.engineFilter.frequency.setTargetAtTime(300 + speed * 900, t, 0.1);

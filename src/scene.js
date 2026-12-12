@@ -2,9 +2,10 @@
 //  Scene — renderer, camera, lights, ground, sun, stars, mountains, poles
 // ============================================================
 
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH, POLE_SPACING } from './config.js';
-import { road, roadCenterX } from './road.js';
+import { road, roadCenterX, elevation } from './road.js';
 
 // ---------- Renderer ----------
 const canvas = document.getElementById('game');
@@ -16,6 +17,22 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // ---------- Scene ----------
 const scene = new THREE.Scene();
+const studio = new RoomEnvironment();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(studio, .05).texture;
+pmrem.dispose();
+studio.dispose();
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const quality = document.getElementById('quality');
+quality.selectedIndex = Number(localStorage.getItem('nrQuality') ?? 1);
+quality.onchange = () => {
+  const i = quality.selectedIndex;
+  localStorage.setItem('nrQuality', i);
+  renderer.shadowMap.enabled = i > 0;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][i]));
+};
+quality.onchange();
 scene.background = new THREE.Color(0x0a0220);
 scene.fog = new THREE.Fog(0x0a0220, 60, 240);
 
@@ -68,7 +85,7 @@ export const gridTex = makeGridTexture();
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(600, SEGMENT_LENGTH * 2),
-  new THREE.MeshStandardMaterial({ map: gridTex, roughness: 0.9 })
+  new THREE.MeshStandardMaterial({ map: gridTex, envMapIntensity: .12, roughness: 0.9 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.z = -SEGMENT_LENGTH + 80;
@@ -149,6 +166,11 @@ export const poles = [];
     for (const side of [-1, 1]) {
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), poleMat);
       pole.position.set(side * (ROAD_WIDTH / 2 + 2.5), 3, z);
+      pole.userData.side = side;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.8,.12,.2),poleMat);
+      arm.position.set(-side*1.3,3,0);
+      arm.rotation.z = -side*.15;
+      pole.add(arm);
       scene.add(pole);
       poles.push(pole);
     }
@@ -157,10 +179,23 @@ export const poles = [];
 
 export function layoutPoles() {
   for (const pole of poles) {
-    const side = Math.sign(pole.position.x - roadCenterX(pole.position.z));
+    const side = pole.userData.side;
+    pole.position.y = 3 + elevation(pole.position.z);
     pole.position.x = roadCenterX(pole.position.z) + side * (ROAD_WIDTH / 2 + 2.5);
   }
 }
 
 // ---------- Exports ----------
 export { canvas, renderer, scene, camera, ambientLight, moonLight, neonPink, ground };
+// Spawned objects own their meshes, with some materials shared within one object.
+export function retire(group) {
+  scene.remove(group);
+  const resources = new Set();
+  group.traverse(node => {
+    if (node.isMesh) {
+      resources.add(node.geometry);
+      resources.add(node.material);
+    }
+  });
+  resources.forEach(item => item.dispose());
+}

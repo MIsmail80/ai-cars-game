@@ -1,3 +1,4 @@
+import { award } from './garage.js';
 // ============================================================
 //  Collisions — enemies, cones, oil slicks, collectibles, near miss
 // ============================================================
@@ -7,7 +8,7 @@ import { player } from './player.js';
 import { enemies } from './enemies.js';
 import { obstacles } from './obstacles.js';
 import { collectibles } from './collectibles.js';
-import { scene } from './scene.js';
+import { retire } from './scene.js';
 import { nearMissEl } from './hud.js';
 import { Sound } from '../sound.js';
 
@@ -53,7 +54,8 @@ export function checkCollectibles() {
     if (dx < 1.5 && dz < 2.5) {
       const points = c.userData.type === 'lightning' ? 50 : 25;
       state.score += points;
-      scene.remove(c);
+      award('+' + points, c.userData.type === 'coin' ? 1 : 0);
+      retire(c);
       collectibles.splice(i, 1);
       Sound.collect();
       return true;
@@ -68,12 +70,19 @@ export function checkNearMiss() {
   for (const e of enemies) {
     const dx = Math.abs(e.position.x - px);
     const dz = Math.abs(e.position.z - pz);
-    // Near miss: close laterally but not colliding
-    if (dx < 2.8 && dx > 1.9 && dz < 3.0 && dz > -3.0) {
+    if (e.position.z > 3.6 && !e.userData.perfect && e.userData.nearMissChecked) {
+      e.userData.perfect = true;
+      state.score += 25;
+      award('تجاوز متقن +25');
+    }
+    if (dx < 2.8 && dx > 1.9 && dz < 3.0) {
       if (!e.userData.nearMissChecked) {
         e.userData.nearMissChecked = true;
         state.nearMissCount++;
-        state.score += 15;
+        state.combo = state.comboTime > state.elapsed ? Math.min(5,state.combo+1) : 1;
+        state.comboTime = state.elapsed + 5;
+        state.score += 15 * state.combo;
+        award('مرور قريب ×' + state.combo + '  +' + 15 * state.combo);
         Sound.nearMiss();
         nearMissEl.textContent = state.nearMissCount;
       }

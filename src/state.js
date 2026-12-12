@@ -4,6 +4,10 @@
 
 export const state = {
   running: false,
+  region: 0,
+  preview: false,
+  combo: 0,
+  comboTime: 0,
   speed: 0,
   maxSpeed: 85,
   accel: 22,
@@ -11,7 +15,7 @@ export const state = {
   drag: 8,
   baseCruise: 45,
   targetLane: 1,
-  lateralSpeed: 14,
+  offset: 0,
   lateralVel: 0,
   laneRepeatDelay: 0.18,
   score: 0,
@@ -26,6 +30,7 @@ export const state = {
   level: 1,
   nearMissCount: 0,
   // nitro
+  boostTap: 0,
   nitro: 100,
   nitroActive: false,
   nitroMax: 100,
@@ -49,6 +54,8 @@ export const state = {
 
 export function resetState() {
   state.running = true;
+  state.offset = state.shake = state.combo = state.comboTime = 0;
+  state.baseCruise = 45;
   state.speed = state.baseCruise;
   state.score = 0;
   state.targetLane = 1;
@@ -59,6 +66,7 @@ export function resetState() {
   state.elapsed = 0;
   state.level = 1;
   state.nearMissCount = 0;
+  state.boostTap = 0;
   state.nitro = state.nitroMax;
   state.nitroActive = false;
   state.oilTimer = 0;
@@ -74,14 +82,16 @@ export function resetState() {
 }
 
 export function saveBest(score, time) {
-  if (score > state.best) {
+  score = Math.floor(score);
+  const record = score > state.best;
+  if (record) {
     state.best = Math.floor(score);
     localStorage.setItem('nightRacerBest', state.best);
-    return true; // new best
+
   }
   if (time > state.bestTime) {
     state.bestTime = time;
     localStorage.setItem('nightRacerBestTime', state.bestTime);
   }
-  return false;
+  return record;
 }

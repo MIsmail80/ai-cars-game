@@ -37,7 +37,8 @@ export function activateNitro() {
 }
 
 export function updateNitro(dt) {
-  const wantNitro = keys['Space'] || keys['ShiftLeft'] || keys['ShiftRight'];
+  state.boostTap = Math.max(0,state.boostTap - dt);
+  const wantNitro = state.boostTap > 0 || keys.boost || keys['Space'] || keys['ShiftLeft'] || keys['ShiftRight'];
   if (state.nitroActive) {
     if (!wantNitro || state.nitro <= 0) {
       state.nitroActive = false;
@@ -60,6 +61,7 @@ export function updateNitro(dt) {
 
 // ---------- Per-frame HUD text ----------
 export function updateHud(nitroMul) {
+  document.body.classList.toggle('boosting', state.nitroActive);
   scoreEl.textContent = Math.floor(state.score);
   speedEl.textContent = Math.floor(state.speed * nitroMul * 2.4); // fake km/h
   timerEl.textContent = formatTime(state.elapsed);

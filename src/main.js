@@ -1,14 +1,17 @@
+import { districts } from './districts.js';
+import { showVehicle } from './player.js';
+import { award } from './garage.js';
 // ============================================================
 //  Main — entry point & game loop (wires all modules together)
 // ============================================================
 
 import * as THREE from 'three';
 import { state } from './state.js';
-import { renderer, scene, camera } from './scene.js';
-import { updateRoad, updateScenery } from './road.js';
+import { renderFrame } from './effects.js';
+import { updateRoadGeometry, updateRoad, updateScenery } from './road.js';
 import { updatePlayer } from './player.js';
 import { updateCamera, updateCrashShake } from './camera.js';
-import { spawnEnemy, updateEnemies } from './enemies.js';
+import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
 import { spawnObstacle, updateObstacles } from './obstacles.js';
 import { spawnCollectible, updateCollectibles } from './collectibles.js';
 import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss } from './collisions.js';
@@ -36,7 +39,7 @@ function handleSpawning(dt) {
   const obstacleInterval = Math.max(2.2, 5 - state.elapsed * 0.02);
   if (state.obstacleTimer >= obstacleInterval) {
     state.obstacleTimer = 0;
-    spawnObstacle();
+    spawnObstacle(enemies);
   }
 
   // collectibles
@@ -65,10 +68,12 @@ function update(dt) {
 
   // spawning + entity updates
   handleSpawning(dt);
-  if (updateEnemies(move, dt)) {
+  const passed = updateEnemies(move, dt);
+  for (let n = 0; n < passed; n++) {
     // an enemy passed the player
     state.score += 10;
     state.carsPassed++;
+    if (state.carsPassed === 5) award('اكتمل التحدي · +٥ عملات',5);
     Sound.passCar();
   }
   updateObstacles(move);
@@ -84,12 +89,10 @@ function update(dt) {
     state.level = newLevel;
     levelEl.textContent = state.level;
     Sound.levelUp();
-    updateSceneColors(state.level);
+    updateSceneColors(state.level + state.region);
   }
 
-  // HUD + engine sound
-  updateHud(nitroMul);
-  Sound.updateEngine((state.speed * nitroMul - 15) / (state.maxSpeed * state.nitroBoost - 15));
+
 
   // day/night cycle
   updateDayNight(dt);
@@ -107,19 +110,33 @@ function update(dt) {
 // ---------- Game loop ----------
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.1);
 
   if (state.running && !state.paused) {
-    update(dt);
-  } else {
+    const steps = Math.ceil(dt * 90);
+    for (let i = 0; i < steps && state.running; i++) update(dt / steps);
+    const multiplier = state.nitroActive ? state.nitroBoost : 1;
+    updateHud(multiplier);
+    Sound.updateEngine((state.speed * multiplier - 15) / (state.maxSpeed * state.nitroBoost - 15));
+  } else if (!state.paused) {
     // idle scene drift on the menu / game-over screen
-    updateScenery(dt);
+    if (state.shake > 0) {
+      const creep = dt * state.speed * .1 * state.shake;
+      updateRoad(creep, dt*.1);
+      updateEnemies(creep,dt*.1*state.shake);
+      updateObstacles(creep);
+      updateCollectibles(creep,dt*.1);
+    } else updateScenery(dt);
     updateDayNight(dt);
-    updateCrashShake(dt);
+
   }
 
-  updateCamera();
-  renderer.render(scene, camera);
+  if (!state.paused) updateRoadGeometry();
+  districts();
+  showVehicle();
+  updateCamera(dt);
+  updateCrashShake(dt);
+  renderFrame(dt);
 }
 
 animate();

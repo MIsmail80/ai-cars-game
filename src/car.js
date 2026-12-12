@@ -8,11 +8,11 @@ export function buildCar(bodyColor, isPlayer = false) {
   const car = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: bodyColor, metalness: 0.6, roughness: 0.35
+    color: bodyColor, metalness: 0.35, roughness: 0.52
   });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x111122, metalness: 0.4, roughness: 0.6 });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x66ccff, metalness: 0.9, roughness: 0.1, transparent: true, opacity: 0.8
+    color: 0x66ccff, metalness: 0.55, roughness: 0.32, transparent: true, opacity: 0.8
   });
 
   // main body
@@ -20,6 +20,15 @@ export function buildCar(bodyColor, isPlayer = false) {
   body.position.y = 0.65;
   body.castShadow = true;
   car.add(body);
+  car.userData.paint = bodyMat;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(.55,.18,.05),new THREE.MeshStandardMaterial({color:0xd1dbec}));
+  plate.position.set(0,.62,2.22);
+  car.add(plate);
+  for(const side of [-1,1]) {
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.28),darkMat);
+    mirror.position.set(1.13*side,1.08,-.9);
+    car.add(mirror);
+  }
 
   // cabin
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.2), glassMat);

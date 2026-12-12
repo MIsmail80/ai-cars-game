@@ -8,7 +8,7 @@ import { resetPlayer, setCarColor, setCarGloss, applyCarCustomization, carColorI
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
-import { resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
+import { updateSceneColors, resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
 import { formatTime, finalScoreEl, newBestEl, bestEl, bestTimeEl, refreshBestDisplay } from './hud.js';
 import { setTogglePause } from './input.js';
 import { Sound } from '../sound.js';
@@ -46,6 +46,10 @@ muteBtn.addEventListener('click', () => {
 
 // ---------- Start / Game over ----------
 export function startGame() {
+  document.body.className = 'playing';
+  document.getElementById('level').textContent = '1';
+  document.getElementById('nearMiss').textContent = '0';
+  if (state.preview) document.getElementById('garage').click();
   resetState();
   resetRoad();
   resetPlayer();
@@ -53,6 +57,7 @@ export function startGame() {
   clearCollectibles();
   clearObstacles();
 
+  updateSceneColors(1 + state.region);
   resetDayTime();
   updateDayNight(0); // apply the chosen mode immediately
 
@@ -69,11 +74,13 @@ export function startGame() {
 }
 
 export function gameOver() {
+  document.body.className = '';
   state.running = false;
   state.paused = false;
   pauseOverlay.classList.add('hidden');
   pauseBtn.classList.add('hidden');
   state.shake = 1;
+  state.nitroActive = false;
   Sound.stopEngine();
   Sound.crash();
   finalScoreEl.textContent = Math.floor(state.score);
@@ -92,9 +99,8 @@ export function gameOver() {
   } else {
     newBestEl.classList.add('hidden');
   }
-  if (state.elapsed > state.bestTime) {
-    bestTimeEl.textContent = formatTime(state.bestTime);
-  }
+  document.getElementById('records').textContent = 'أفضل نتيجة ' + state.best + '  ·  أفضل وقت ' + formatTime(state.bestTime);
+  refreshBestDisplay();
 
   setTimeout(() => gameoverEl.classList.remove('hidden'), 600);
 }
@@ -146,3 +152,16 @@ timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
 refreshBestDisplay();
 refreshTimeModeUI();
 refreshCustomizationUI();
+document.getElementById('home').onclick = () => {
+  gameoverEl.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  state.offset = state.speed = state.lateralVel = 0;
+  state.level = 1;
+  state.elapsed = 0;
+  updateSceneColors(1 + state.region);
+  resetRoad();
+  resetPlayer();
+  clearEnemies();
+  clearObstacles();
+  clearCollectibles();
+};

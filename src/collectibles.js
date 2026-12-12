@@ -4,8 +4,8 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z, COLLECTIBLE_TYPES } from './config.js';
-import { roadCenterX } from './road.js';
-import { scene } from './scene.js';
+import { roadCenterX, elevation } from './road.js';
+import { scene, retire } from './scene.js';
 
 export const collectibles = [];
 
@@ -72,16 +72,17 @@ export function updateCollectibles(move, dt) {
   for (let i = collectibles.length - 1; i >= 0; i--) {
     const c = collectibles[i];
     c.position.z += move;
+    c.position.y = 1.5 + elevation(c.position.z);
     c.position.x = roadCenterX(c.position.z) + c.userData.laneOffset;
     c.rotation.y += dt * 2;
     if (c.position.z > DESPAWN_Z) {
-      scene.remove(c);
+      retire(c);
       collectibles.splice(i, 1);
     }
   }
 }
 
 export function clearCollectibles() {
-  for (const c of collectibles) scene.remove(c);
+  for (const c of collectibles) retire(c);
   collectibles.length = 0;
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Night Racer — Atari Reimagined</title>
+  <title>Night Racer — Neon Highway</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -54,18 +54,12 @@
   <div id="overlay" class="overlay">
     <div class="panel">
       <h1 class="title">NIGHT&nbsp;RACER</h1>
-      <p class="subtitle">سباق ليلي بأسلوب Atari — لكن بمظهر مودرن</p>
-      <div class="controls-help">
-        <p>⬅️ ➡️ أو A / D &nbsp;—&nbsp; تغيير المسار</p>
-        <p>⬆️ أو W &nbsp;—&nbsp; تسريع &nbsp;&nbsp; ⬇️ أو S &nbsp;—&nbsp; فرامل</p>
-        <p>🔥 مسافة (Space) &nbsp;—&nbsp; نيترو/توربو</p>
-        <p>⏸️ P أو Esc &nbsp;—&nbsp; إيقاف مؤقت واستكمال</p>
-        <p>📱 على الموبايل: المس يمين / شمال الشاشة، نقرة مزدوجة يمين = نيترو</p>
-        <p>⚡ اجمع الصواعق والعملات للنقاط الإضافية!</p>
-        <p>🚗 مرور قريب = نقاط مكافأة!</p>
-        <p>🚧 تجنب المخارط وبقع الزيت!</p>
-        <p>🌙☀️ اختر وقت الجولة: ليل ثابت، نهار ثابت، أو دورة ليل ونهار!</p>
-      </div>
+      <p class="subtitle">تخطّى السيارات واجمع العملات قبل الاصطدام</p>
+      <details class="help"><summary>طريقة اللعب</summary>
+        الأسهم أو WASD للقيادة · Space للنيترو · C للكاميرا · P للإيقاف
+        <br>المس جانبي الطريق لتغيير الحارة واضغط مطولًا على النيترو.
+        <br>تخطَّ السيارات عن قرب خلال ٥ ثوانٍ لمضاعفة النقاط.
+      </details>
       <div class="customize">
         <p class="customize-title">🌙 اختر وقت الجولة</p>
         <div id="timeModePicker" class="time-mode-picker">
@@ -88,6 +82,10 @@
         </div>
         <button id="glossToggle" class="gloss-btn">🎨 تلميع: مطفي</button>
       </div>
+      <div class="settings">
+        <label>الجودة <select id="quality"><option>منخفضة</option><option selected>متوسطة</option><option>عالية</option></select></label>
+        <button id="garage">الجراج</button>
+      </div>
       <button id="startBtn">ابدأ اللعب</button>
       <p class="hint">تجنّب السيارات واجمع أكبر عدد من النقاط!</p>
       <p class="credits">سيارة اللاعب: Toyota AE86 بواسطة <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> (رخصة CC-BY 3.0)</p>
@@ -104,6 +102,7 @@
         <div class="stat-box"><span class="stat-label">أعلى سرعة (كم/س)</span><span id="statTopSpeed" class="stat-value">0</span></div>
       </div>
       <p id="newBest" class="newbest hidden">🏆 رقم قياسي جديد!</p>
+      <p id="records"></p><button id="home">القائمة</button>
       <button id="restartBtn">العب مرة أخرى</button>
     </div>
   </div>
@@ -121,6 +120,9 @@
 
   <button id="muteBtn" title="كتم الصوت">🔊</button>
 
+  <output id="reward"></output>
+  <button id="boost">نيترو</button>
+  <button id="view">كاميرا</button>
   <canvas id="game"></canvas>
   <script type="module" src="src/main.js"></script>
 </body>

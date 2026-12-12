@@ -4,8 +4,8 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z } from './config.js';
-import { roadCenterX } from './road.js';
-import { scene } from './scene.js';
+import { roadCenterX, elevation } from './road.js';
+import { scene, retire } from './scene.js';
 
 export const obstacles = [];
 
@@ -47,11 +47,13 @@ function buildOilSlick() {
   return group;
 }
 
-export function spawnObstacle() {
+export function spawnObstacle(traffic = []) {
+  const z = SPAWN_Z - Math.random() * 40;
+  const nearby = traffic.filter(e => Math.abs(e.position.z-z) < 38);
+  if (nearby.length >= 2) return;
   const lane = LANES[Math.floor(Math.random() * LANES.length)];
   const type = Math.random() < 0.5 ? 'cone' : 'oil';
   const obstacle = type === 'cone' ? buildCone() : buildOilSlick();
-  const z = SPAWN_Z - Math.random() * 40;
   obstacle.position.set(roadCenterX(z) + lane, 0, z);
   obstacle.userData.laneOffset = lane;
   scene.add(obstacle);
@@ -62,15 +64,16 @@ export function updateObstacles(move) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
     o.position.z += move;
+    o.position.y = elevation(o.position.z);
     o.position.x = roadCenterX(o.position.z) + o.userData.laneOffset;
     if (o.position.z > DESPAWN_Z) {
-      scene.remove(o);
+      retire(o);
       obstacles.splice(i, 1);
     }
   }
 }
 
 export function clearObstacles() {
-  for (const o of obstacles) scene.remove(o);
+  for (const o of obstacles) retire(o);
   obstacles.length = 0;
 }

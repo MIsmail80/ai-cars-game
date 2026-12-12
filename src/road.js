@@ -39,6 +39,18 @@ function makeRoadTexture() {
   g.fillStyle = '#12121c';
   g.fillRect(0, 0, 256, 1024);
 
+  for (let i = 0; i < 46000; i++) {
+    g.fillStyle = Math.random() < .5 ? '#00000044' : '#929bb012';
+    g.fillRect(Math.random()*256, Math.random()*1024, 1, 2);
+  }
+  for (const x of [8, 248]) {
+    const wash = g.createLinearGradient(x-26, 0, x+26, 0);
+    wash.addColorStop(0, 'transparent');
+    wash.addColorStop(.5, '#00bfff44');
+    wash.addColorStop(1, 'transparent');
+    g.fillStyle = wash;
+    g.fillRect(x-26, 0, 52, 1024);
+  }
   // edge neon lines
   g.fillStyle = '#00fff0';
   g.fillRect(6, 0, 6, 1024);
@@ -51,6 +63,7 @@ function makeRoadTexture() {
     g.fillRect(166, y, 5, 64);
   }
   const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
@@ -83,11 +96,17 @@ const roadGeo = new THREE.BufferGeometry();
 
 export const road = new THREE.Mesh(
   roadGeo,
-  new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 })
+  new THREE.MeshStandardMaterial({ map: roadTex, envMapIntensity: .18, roughness: 0.66 })
 );
 road.position.y = 0.01;
 road.receiveShadow = true;
 road.frustumCulled = false;
+
+// Keep the contact patch flat near the player and lift the distant road.
+export function elevation(z) {
+  const t = THREE.MathUtils.smoothstep(-z, 12, 96);
+  return t * (2.7 + 2.5 * Math.sin((roadState.distance-z)*.029));
+}
 
 export function updateRoadGeometry() {
   const pos = roadGeo.attributes.position;
@@ -95,8 +114,8 @@ export function updateRoadGeometry() {
   for (let i = 0; i <= ROAD_ROWS; i++) {
     const z = ROAD_Z_MIN + i * rowLen;
     const cx = roadCenterX(z);
-    pos.setXYZ(i * 2, cx - ROAD_WIDTH / 2, 0, z);
-    pos.setXYZ(i * 2 + 1, cx + ROAD_WIDTH / 2, 0, z);
+    pos.setXYZ(i * 2, cx - ROAD_WIDTH / 2, elevation(z), z);
+    pos.setXYZ(i * 2 + 1, cx + ROAD_WIDTH / 2, elevation(z), z);
   }
   pos.needsUpdate = true;
   roadGeo.computeVertexNormals();
@@ -119,7 +138,6 @@ export function updateRoad(move, dt) {
     roadState.curveTargetAmp = Math.random() < 0.5 ? 0 : 3 + Math.random() * 5;
   }
   roadState.curveAmp = THREE.MathUtils.lerp(roadState.curveAmp, roadState.curveTargetAmp, dt * 0.15);
-  updateRoadGeometry();
 
   // poles recycle
   for (const pole of poles) {
