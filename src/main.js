@@ -4,20 +4,26 @@
 
 import * as THREE from 'three';
 import { state } from './state.js';
-import { renderer, scene, camera } from './scene.js';
-import { updateRoad, updateScenery } from './road.js';
-import { updatePlayer } from './player.js';
-import { updateCamera, updateCrashShake } from './camera.js';
+import { renderer, updateBackdrop } from './scene.js';
+import { updateRoad } from './road.js';
+import { updateScenery } from './scenery.js';
+import { player, updatePlayer, updatePlayerIdle, updatePlayerCrash, startSpin } from './player.js';
+import { updateCamera } from './camera.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { spawnObstacle, updateObstacles } from './obstacles.js';
 import { spawnCollectible, updateCollectibles } from './collectibles.js';
-import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss } from './collisions.js';
+import {
+  checkCollisions, checkOilSlicks, checkCollectibles, trackNearMiss, scoreNearMiss, updateCombo,
+} from './collisions.js';
 import { updateDayNight, updateSceneColors } from './daynight.js';
-import { updateNitro, updateHud, levelEl } from './hud.js';
+import { updateEffects, crashBurst } from './effects.js';
+import { updateNitro, updateHud, banner } from './hud.js';
+import { renderFrame } from './postfx.js';
 import { gameOver } from './ui.js'; // also registers start/restart/pause/mute listeners
 import { Sound } from '../sound.js';
 
 const clock = new THREE.Clock();
+const CRASH_TIME = 1.5; // real seconds of slow motion before the results screen
 
 // ---------- Spawning ----------
 function handleSpawning(dt) {
@@ -27,19 +33,15 @@ function handleSpawning(dt) {
   if (state.spawnTimer >= interval) {
     state.spawnTimer = 0;
     spawnEnemy();
-    // occasionally spawn a second car in another lane
-    if (Math.random() < 0.35) spawnEnemy();
+    if (Math.random() < 0.35) spawnEnemy(); // sometimes a second car
   }
 
-  // obstacles
   state.obstacleTimer += dt;
-  const obstacleInterval = Math.max(2.2, 5 - state.elapsed * 0.02);
-  if (state.obstacleTimer >= obstacleInterval) {
+  if (state.obstacleTimer >= Math.max(2.2, 5 - state.elapsed * 0.02)) {
     state.obstacleTimer = 0;
     spawnObstacle();
   }
 
-  // collectibles
   state.collectibleTimer += dt;
   if (state.collectibleTimer >= state.collectibleInterval) {
     state.collectibleTimer = 0;
@@ -47,79 +49,129 @@ function handleSpawning(dt) {
   }
 }
 
+// Scroll the world and everything on it; returns the cars overtaken
+function moveWorld(move, dt) {
+  updateRoad(move);
+  updateObstacles(move, dt);
+  updateCollectibles(move, dt);
+  return updateEnemies(move, dt);
+}
+
+// ---------- Countdown ----------
+let lastCount = 0;
+function updateCountdown(dt) {
+  state.countdown = Math.max(0, state.countdown - dt);
+  const n = Math.ceil(state.countdown / 0.6);
+  if (n === 0) {
+    state.speed = 22;
+    state.longAccel = 40; // launch squat
+    banner('انطلق!', 'go');
+    Sound.startGame();
+  } else if (n !== lastCount) {
+    banner(String(n), 'count');
+    Sound.tick();
+  }
+  lastCount = n;
+  updatePlayerIdle(dt, 0);
+  updateHud();
+}
+
+// ---------- Crash ----------
+function startCrash(hit) {
+  state.crashing = true;
+  state.crashTimer = CRASH_TIME;
+  state.nitroActive = false;
+  state.shake = 1;
+  const side = Math.sign(state.laneX - hit.userData.laneX) || (Math.random() < 0.5 ? -1 : 1);
+  startSpin(-side);
+  if (hit.userData.speed !== undefined) {
+    hit.userData.speed += state.speed * 0.5;
+    hit.userData.hit = side * 2.2;
+  }
+  crashBurst((player.position.x + hit.position.x) / 2, 0.9, Math.max(-2.4, hit.position.z / 2));
+  updateHud();
+  Sound.stopEngine();
+  Sound.crash();
+}
+
+function updateCrash(realDt) {
+  state.crashTimer -= realDt;
+  // deep slow motion at impact, easing back toward normal speed
+  const dt = realDt * THREE.MathUtils.lerp(0.65, 0.16, Math.max(0, state.crashTimer) / CRASH_TIME);
+  state.nitroMul = THREE.MathUtils.damp(state.nitroMul, 1, 4, dt);
+  const move = state.speed * state.nitroMul * dt;
+  updatePlayerCrash(dt, move);
+  moveWorld(move, dt);
+  updateEffects(dt, move, renderer.domElement.height);
+  if (state.crashTimer <= 0) gameOver();
+}
+
 // ---------- One gameplay frame ----------
 function update(dt) {
   state.elapsed += dt;
-
-  // nitro (drain/regen + HUD bar)
   updateNitro(dt);
-  const nitroMul = state.nitroActive ? state.nitroBoost : 1;
 
-  // player: speed, steering, wheels
-  updatePlayer(dt);
-
-  // world scroll (road geometry, texture, poles)
-  const move = state.speed * nitroMul * dt;
+  const move = state.speed * state.nitroMul * dt;
+  updatePlayer(dt, move);
   state.distance += move;
-  updateRoad(move, dt);
-
-  // spawning + entity updates
   handleSpawning(dt);
-  if (updateEnemies(move, dt)) {
-    // an enemy passed the player
+
+  for (const e of moveWorld(move, dt)) {
     state.score += 10;
     state.carsPassed++;
-    Sound.passCar();
+    if (!scoreNearMiss(e)) Sound.passCar();
   }
-  updateObstacles(move);
-  updateCollectibles(move, dt);
 
-  // score & top speed
-  state.score += state.speed * nitroMul * dt * 0.6;
-  if (state.speed * nitroMul > state.topSpeed) state.topSpeed = state.speed * nitroMul;
+  const speed = state.speed * state.nitroMul;
+  state.score += speed * dt * 0.6;
+  state.topSpeed = Math.max(state.topSpeed, speed);
+
+  updateCombo(dt);
+  trackNearMiss();
+  checkCollectibles();
+  checkOilSlicks();
 
   // level system (every 500 points)
-  const newLevel = Math.floor(state.score / 500) + 1;
-  if (newLevel > state.level) {
-    state.level = newLevel;
-    levelEl.textContent = state.level;
+  const level = Math.floor(state.score / 500) + 1;
+  if (level > state.level) {
+    state.level = level;
+    banner(`المستوى ${level}`, 'level');
     Sound.levelUp();
-    updateSceneColors(state.level);
+    updateSceneColors(level);
   }
 
-  // HUD + engine sound
-  updateHud(nitroMul);
-  Sound.updateEngine((state.speed * nitroMul - 15) / (state.maxSpeed * state.nitroBoost - 15));
+  updateEffects(dt, move, renderer.domElement.height);
+  updateHud();
+  Sound.updateEngine(speed / (state.maxSpeed * state.nitroBoost), state.nitroActive);
 
-  // day/night cycle
-  updateDayNight(dt);
-
-  // collisions & pickups
-  if (checkCollisions()) {
-    gameOver();
-    return;
-  }
-  checkCollectibles();
-  checkNearMiss();
-  checkOilSlicks();
+  const hit = checkCollisions();
+  if (hit) startCrash(hit);
 }
 
 // ---------- Game loop ----------
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-
-  if (state.running && !state.paused) {
-    update(dt);
-  } else {
-    // idle scene drift on the menu / game-over screen
-    updateScenery(dt);
-    updateDayNight(dt);
-    updateCrashShake(dt);
+  if (state.paused) {
+    renderFrame();
+    return;
   }
 
-  updateCamera();
-  renderer.render(scene, camera);
+  if (!state.running) {
+    // menu: the car cruises; game over: the scene rests
+    const move = state.ended ? 0 : dt * 16;
+    updateRoad(move);
+    updatePlayerIdle(dt, move);
+    updateEffects(dt, move, renderer.domElement.height);
+  } else if (state.crashing) updateCrash(dt);
+  else if (state.countdown > 0) updateCountdown(dt);
+  else update(dt);
+
+  updateDayNight(dt);
+  updateScenery();
+  updateCamera(dt);
+  updateBackdrop();
+  renderFrame();
 }
 
 animate();

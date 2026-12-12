@@ -4,11 +4,8 @@
 
 export const LANES = [-4.2, 0, 4.2];
 export const ROAD_WIDTH = 14;
-export const SEGMENT_LENGTH = 400;
-export const SPAWN_Z = -220;
-export const DESPAWN_Z = 20;
-
-export const POLE_SPACING = 30;
+export const SPAWN_Z = -230;
+export const DESPAWN_Z = 22;
 
 export const DAY_NIGHT_PERIOD = 120; // seconds for a full night→day→night cycle
 
@@ -16,18 +13,24 @@ export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xf
 
 export const ENEMY_COLORS = [0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00];
 
-export const CAR_TYPES = [
-  { name: 'sedan', scale: 1.0, speedFactor: [0.55, 0.80] },
-  { name: 'truck', scale: 1.3, speedFactor: [0.40, 0.60] },
-  { name: 'sports', scale: 0.9, speedFactor: [0.70, 0.95] },
-];
+// speed: absolute world units/s — halfW/halfL: hitbox half extents
+export const CAR_TYPES = {
+  sedan: { weight: 5, speed: [24, 33], halfW: 0.95, halfL: 2.1 },
+  truck: { weight: 3, speed: [18, 25], halfW: 1.15, halfL: 3.5 },
+  sports: { weight: 3, speed: [30, 39], halfW: 0.95, halfL: 2.0 },
+};
+export const PLAYER_BOX = { halfW: 0.85, halfL: 2.0 };
 
 export const COLLECTIBLE_TYPES = ['lightning', 'coin'];
 
+export const COMBO_WINDOW = 4;  // seconds before the combo multiplier resets
+export const COMBO_MAX = 5;
+
+// night palette per level: sky top, horizon (= fog), ambient, neon accent
 export const LEVEL_THEMES = [
-  { bg: 0x0a0220, fog: 0x0a0220, ambient: 0x334466, neon: 0xff00c8 },
-  { bg: 0x021a0a, fog: 0x021a0a, ambient: 0x446633, neon: 0x00ff88 },
-  { bg: 0x1a0a02, fog: 0x1a0a02, ambient: 0x664433, neon: 0xff8800 },
-  { bg: 0x0a021a, fog: 0x0a021a, ambient: 0x443366, neon: 0x8800ff },
-  { bg: 0x1a020a, fog: 0x1a020a, ambient: 0x663344, neon: 0xff0044 },
+  { sky: 0x07021a, horizon: 0x3a0f5c, ambient: 0x5a62a8, neon: 0xff00c8 },
+  { sky: 0x01120f, horizon: 0x0b4a44, ambient: 0x4a8a78, neon: 0x00ff88 },
+  { sky: 0x140604, horizon: 0x5c2410, ambient: 0x9a6a50, neon: 0xff8800 },
+  { sky: 0x05031f, horizon: 0x1f1a7a, ambient: 0x5a5ac0, neon: 0x8844ff },
+  { sky: 0x16020c, horizon: 0x5c0f2c, ambient: 0x9a5068, neon: 0xff0044 },
 ];

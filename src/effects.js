@@ -1,0 +1,217 @@
+// ============================================================
+//  Effects — fixed-size particle pools, nitro flames, speed lines
+// ============================================================
+
+import * as THREE from 'three';
+import { scene } from './scene.js';
+import { player, body } from './player.js';
+import { state } from './state.js';
+
+const { clamp, smoothstep } = THREE.MathUtils;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---------- Particle pool ----------
+class Particles {
+  constructor(max, blending) {
+    this.max = max;
+    this.next = 0;
+    this.p = Array.from({ length: max }, () => ({ life: 0 }));
+    this.geo = new THREE.BufferGeometry();
+    this.pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3);
+    this.col = new THREE.BufferAttribute(new Float32Array(max * 4), 4);
+    this.size = new THREE.BufferAttribute(new Float32Array(max), 1);
+    this.geo.setAttribute('position', this.pos);
+    this.geo.setAttribute('pColor', this.col);
+    this.geo.setAttribute('pSize', this.size);
+    this.height = { value: 720 };
+    const points = new THREE.Points(this.geo, new THREE.ShaderMaterial({
+      uniforms: { height: this.height },
+      transparent: true, depthWrite: false, blending,
+      vertexShader: `
+        attribute vec4 pColor; attribute float pSize;
+        uniform float height;
+        varying vec4 vColor;
+        void main() {
+          vColor = pColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = pSize * height * 0.5 * projectionMatrix[1][1] / max(0.1, -mv.z);
+        }`,
+      fragmentShader: `
+        varying vec4 vColor;
+        void main() {
+          float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+          gl_FragColor = vec4(vColor.rgb, vColor.a * a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    points.frustumCulled = false;
+    points.renderOrder = 5;
+    scene.add(points);
+  }
+
+  emit(o) {
+    const p = this.p[this.next];
+    this.next = (this.next + 1) % this.max;
+    Object.assign(p, { grow: 0, drag: 0, gravity: 0, alpha: 1 }, o);
+    p.maxLife = p.life;
+  }
+
+  // `move` scrolls particles with the world
+  update(dt, move) {
+    for (let i = 0; i < this.max; i++) {
+      const p = this.p[i];
+      if (p.life > 0) {
+        p.life -= dt;
+        const k = Math.exp(-p.drag * dt);
+        p.vx *= k;
+        p.vy = p.vy * k - p.gravity * dt;
+        p.vz *= k;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt + move;
+        if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.35; }
+        p.size += p.grow * dt;
+      }
+      this.size.array[i] = p.life > 0 ? p.size : 0;
+      if (p.life > 0) {
+        this.pos.setXYZ(i, p.x, p.y, p.z);
+        this.col.setXYZW(i, p.r, p.g, p.b, p.alpha * clamp(p.life / p.maxLife, 0, 1));
+      }
+    }
+    this.pos.needsUpdate = this.col.needsUpdate = this.size.needsUpdate = true;
+  }
+
+  clear() { for (const p of this.p) p.life = 0; }
+}
+
+const glow = new Particles(420, THREE.AdditiveBlending);
+const smoke = new Particles(160, THREE.NormalBlending);
+
+const _c = new THREE.Color();
+function burst(pool, n, x, y, z, hex, boost, opts) {
+  _c.set(hex).multiplyScalar(boost);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = rand(...opts.speed);
+    pool.emit({
+      x: x + rand(-0.3, 0.3), y: y + rand(-0.2, 0.2), z: z + rand(-0.3, 0.3),
+      vx: Math.cos(a) * s, vy: rand(...opts.up), vz: Math.sin(a) * s + (opts.forward || 0),
+      r: _c.r, g: _c.g, b: _c.b,
+      size: rand(...opts.size), life: rand(...opts.life),
+      drag: opts.drag || 0, gravity: opts.gravity || 0, grow: opts.grow || 0, alpha: opts.alpha || 1,
+    });
+  }
+}
+
+// ---------- One-shot effects ----------
+export function crashBurst(x, y, z) {
+  burst(glow, 110, x, y, z, 0xffb347, 3, { speed: [3, 16], up: [2, 11], size: [0.08, 0.24], life: [0.4, 1.1], gravity: 18, forward: -state.speed * 0.8 });
+  burst(glow, 14, x, y, z, 0xff5a1e, 2, { speed: [1, 5], up: [1, 4], size: [0.8, 1.8], life: [0.2, 0.4], grow: 4, forward: -state.speed, alpha: 0.6 });
+  burst(smoke, 22, x, y, z, 0x6a6a78, 1, { speed: [2, 9], up: [1, 6], size: [0.6, 1.4], life: [0.5, 1.2], grow: 2.2, drag: 1.5, forward: -state.speed, alpha: 0.16 });
+}
+
+export function collectBurst(x, y, z, hex) {
+  burst(glow, 18, x, y, z, hex, 1.3, { speed: [4, 9], up: [1, 8], size: [0.07, 0.2], life: [0.3, 0.65], gravity: 8, forward: -state.speed * 0.8 });
+}
+
+// ---------- Nitro flames ----------
+const flameMat = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(0x39b8ff).multiplyScalar(2.6), transparent: true, opacity: 0.85,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const coreMat = flameMat.clone();
+coreMat.color.set(0xffffff).multiplyScalar(2.4);
+const flames = [-0.42, 0.42].map((x) => {
+  const g = new THREE.Group();
+  const geo = new THREE.ConeGeometry(0.17, 1.7, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.85);
+  const core = new THREE.Mesh(geo, coreMat);
+  core.scale.set(0.5, 0.5, 0.55);
+  g.add(new THREE.Mesh(geo, flameMat), core);
+  g.position.set(x, 0.34, 2.2);
+  g.visible = false;
+  body.add(g);
+  return g;
+});
+
+// ---------- Speed lines ----------
+const LINES = 90;
+const linePos = new Float32Array(LINES * 6);
+const lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3).setUsage(THREE.DynamicDrawUsage));
+const lineMat = new THREE.LineBasicMaterial({
+  color: 0xa8e8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+});
+const lines = new THREE.LineSegments(lineGeo, lineMat);
+lines.frustumCulled = false;
+scene.add(lines);
+const streaks = Array.from({ length: LINES }, () => {
+  const a = rand(-0.1, Math.PI + 0.1), r = rand(8.5, 20);
+  return { x: Math.cos(a) * r, y: 0.8 + Math.abs(Math.sin(a)) * r * 0.75, z: rand(-140, 10), len: rand(3, 8) };
+});
+
+function updateSpeedLines(speed, move) {
+  lineMat.opacity = smoothstep(speed, 68, 125) * 0.5;
+  lines.visible = lineMat.opacity > 0.01;
+  if (!lines.visible) return;
+  streaks.forEach((s, i) => {
+    s.z += move * 1.5;
+    if (s.z > 12) s.z -= 150;
+    const x = player.position.x * 0.6 + s.x;
+    linePos.set([x, s.y, s.z, x, s.y, s.z - s.len * (0.6 + speed / 90)], i * 6);
+  });
+  lineGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- Continuous effects ----------
+const STEP = 1 / 60; // emission rate is independent of the frame rate
+let emitAcc = 0;
+
+function emitContinuous(speed) {
+  const px = player.position.x;
+  if (state.nitroActive) {
+    for (const x of [-0.42, 0.42]) {
+      glow.emit({
+        x: px + x + rand(-0.08, 0.08), y: 0.36, z: 3, vx: rand(-0.6, 0.6), vy: rand(0, 0.8), vz: 6 - speed * 0.75,
+        r: 0.5, g: 1.2, b: 3, size: rand(0.12, 0.3), life: rand(0.05, 0.14), alpha: 0.7,
+      });
+    }
+  }
+  const skidding = state.braking && state.speed > 24;
+  if (!skidding && state.oilTimer <= 0 && !(state.crashing && state.speed > 6)) return;
+  for (const x of [-0.8, 0.8]) {
+    if (Math.random() < 0.45) continue;
+    smoke.emit({
+      x: px + x, y: 0.25, z: 1.5, vx: rand(-1, 1), vy: rand(0.4, 1.4), vz: -speed * 0.55,
+      r: 0.42, g: 0.42, b: 0.5, size: rand(0.5, 0.9), grow: 2.4, life: rand(0.35, 0.8), alpha: 0.22,
+    });
+  }
+}
+
+export function updateEffects(dt, move, height) {
+  glow.height.value = smoke.height.value = height;
+  const speed = state.speed * state.nitroMul;
+  const boost = clamp((state.nitroMul - 1) / (state.nitroBoost - 1), 0, 1);
+  const driving = state.running && state.countdown <= 0;
+
+  for (const f of flames) {
+    f.visible = boost > 0.04 && driving;
+    f.scale.set(0.8 + boost * 0.5, 0.8 + boost * 0.5, boost * rand(0.75, 1.25) + 0.01);
+  }
+
+  emitAcc += dt;
+  while (emitAcc > STEP) {
+    emitAcc -= STEP;
+    if (driving) emitContinuous(speed);
+  }
+
+  glow.update(dt, move);
+  smoke.update(dt, move);
+  updateSpeedLines(driving && !state.crashing ? speed : 0, move);
+}
+
+export function clearEffects() {
+  glow.clear();
+  smoke.clear();
+}

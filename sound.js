@@ -10,13 +10,19 @@ export const Sound = {
   engineOsc2: null,
   engineGain: null,
   engineFilter: null,
+  wind: null,
+  windGain: null,
+  windFilter: null,
+  gear: 0,
+  musicGain: null,
+  musicTimer: null,
   muted: false,
 
   init() {
     if (this.ctx) return;
     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = this.muted ? 0 : 0.5;
     this.master.connect(this.ctx.destination);
   },
 
@@ -30,24 +36,34 @@ export const Sound = {
     return this.muted;
   },
 
-  // ---------- Engine drone (continuous, pitch follows speed) ----------
+  // Looping white noise shared by wind and percussion
+  noiseBuffer() {
+    if (this._noise) return this._noise;
+    const len = this.ctx.sampleRate * 2;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return (this._noise = buf);
+  },
+
+  // ---------- Engine (geared pitch) + wind ----------
   startEngine() {
     if (!this.ctx || this.engineOsc) return;
-    this.engineGain = this.ctx.createGain();
-    this.engineGain.gain.value = 0.0;
-    this.engineFilter = this.ctx.createBiquadFilter();
+    const ctx = this.ctx;
+    this.engineGain = ctx.createGain();
+    this.engineGain.gain.value = 0;
+    this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
     this.engineFilter.frequency.value = 400;
 
     // sawtooth + square for a meaty engine feel
-    this.engineOsc = this.ctx.createOscillator();
+    this.engineOsc = ctx.createOscillator();
     this.engineOsc.type = 'sawtooth';
-    this.engineOsc.frequency.value = 55;
-    this.engineOsc2 = this.ctx.createOscillator();
+    this.engineOsc.frequency.value = 50;
+    this.engineOsc2 = ctx.createOscillator();
     this.engineOsc2.type = 'square';
-    this.engineOsc2.frequency.value = 27.5;
-
-    const g2 = this.ctx.createGain();
+    this.engineOsc2.frequency.value = 25;
+    const g2 = ctx.createGain();
     g2.gain.value = 0.4;
 
     this.engineOsc.connect(this.engineFilter);
@@ -56,30 +72,138 @@ export const Sound = {
     this.engineFilter.connect(this.engineGain);
     this.engineGain.connect(this.master);
 
+    this.wind = ctx.createBufferSource();
+    this.wind.buffer = this.noiseBuffer();
+    this.wind.loop = true;
+    this.windFilter = ctx.createBiquadFilter();
+    this.windFilter.type = 'bandpass';
+    this.windFilter.Q.value = 0.6;
+    this.windFilter.frequency.value = 500;
+    this.windGain = ctx.createGain();
+    this.windGain.gain.value = 0;
+    this.wind.connect(this.windFilter);
+    this.windFilter.connect(this.windGain);
+    this.windGain.connect(this.master);
+
     this.engineOsc.start();
     this.engineOsc2.start();
-    this.engineGain.gain.linearRampToValueAtTime(0.12, this.ctx.currentTime + 0.5);
+    this.wind.start();
+    this.gear = 0;
+    this.engineGain.gain.setTargetAtTime(0.07, ctx.currentTime, 0.2);
   },
 
-  // speed: 0..1 normalized
-  updateEngine(speed) {
+  // speed: 0..1 normalized. Revs climb within a gear and drop on each shift.
+  updateEngine(speed, boost = false) {
     if (!this.engineOsc) return;
     const t = this.ctx.currentTime;
-    const freq = 50 + speed * 130;
-    this.engineOsc.frequency.setTargetAtTime(freq, t, 0.1);
-    this.engineOsc2.frequency.setTargetAtTime(freq / 2, t, 0.1);
-    this.engineFilter.frequency.setTargetAtTime(300 + speed * 900, t, 0.1);
-    this.engineGain.gain.setTargetAtTime(0.08 + speed * 0.08, t, 0.1);
+    const gears = [0, 0.16, 0.3, 0.45, 0.62, 1.05];
+    let g = this.gear;
+    while (g < gears.length - 2 && speed > gears[g + 1]) g++;
+    while (g > 0 && speed < gears[g] - 0.025) g--; // hysteresis: no gear hunting
+    const shifted = g !== this.gear;
+    this.gear = g;
+    const rpm = Math.max(0, (speed - gears[g]) / (gears[g + 1] - gears[g]));
+    const freq = 58 + g * 7 + rpm * 72 + (boost ? 14 : 0);
+    const glide = shifted ? 0.05 : 0.08;
+    this.engineOsc.frequency.setTargetAtTime(freq, t, glide);
+    this.engineOsc2.frequency.setTargetAtTime(freq / 2, t, glide);
+    this.engineFilter.frequency.setTargetAtTime(320 + rpm * 420 + speed * 600 + (boost ? 500 : 0), t, 0.08);
+    this.engineGain.gain.setTargetAtTime(shifted ? 0.04 : 0.075 + rpm * 0.035 + speed * 0.03, t, shifted ? 0.02 : 0.12);
+    this.windGain.gain.setTargetAtTime(speed * speed * 0.22, t, 0.2);
+    this.windFilter.frequency.setTargetAtTime(400 + speed * 1500, t, 0.2);
   },
 
   stopEngine() {
     if (!this.engineOsc) return;
     const t = this.ctx.currentTime;
-    this.engineGain.gain.setTargetAtTime(0, t, 0.15);
-    const osc = this.engineOsc, osc2 = this.engineOsc2;
-    setTimeout(() => { try { osc.stop(); osc2.stop(); } catch (e) { } }, 600);
-    this.engineOsc = null;
-    this.engineOsc2 = null;
+    this.engineGain.gain.setTargetAtTime(0, t, 0.12);
+    this.windGain.gain.setTargetAtTime(0, t, 0.12);
+    for (const n of [this.engineOsc, this.engineOsc2, this.wind]) n.stop(t + 0.7);
+    this.engineOsc = this.engineOsc2 = this.wind = null;
+  },
+
+  // ---------- Generative synthwave loop ----------
+  // A short look-ahead scheduler queues 16th notes on the audio clock.
+  startMusic() {
+    if (!this.ctx || this.musicTimer) return;
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.34;
+    this.musicGain.connect(this.master);
+    this.step = this.step || 0;
+    this.nextNote = this.ctx.currentTime + 0.1;
+    this.musicTimer = setInterval(() => {
+      // skip ahead instead of bursting if the timer was throttled
+      if (this.nextNote < this.ctx.currentTime) this.nextNote = this.ctx.currentTime + 0.05;
+      while (this.nextNote < this.ctx.currentTime + 0.25) {
+        this.musicStep(this.step, this.nextNote);
+        this.step = (this.step + 1) % 128;
+        this.nextNote += 60 / 108 / 4;
+      }
+    }, 70);
+  },
+
+  stopMusic() {
+    if (!this.musicTimer) return;
+    clearInterval(this.musicTimer);
+    this.musicTimer = null;
+    const g = this.musicGain;
+    g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+    setTimeout(() => g.disconnect(), 1500);
+  },
+
+  musicStep(step, t) {
+    // Am – F – C – G, two bars each
+    const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+    const chord = chords[Math.floor(step / 32)];
+    const s = step % 16;
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+
+    this.note(hz(chord[0] - 24 + (s % 4 === 2 ? 12 : 0)), t, 0.13, 'sawtooth', 0.34, 520);       // bass
+    if (step >= 64 || s % 2 === 0) {
+      const arp = [0, 1, 2, 1, 0, 2, 1, 2][s % 8];
+      this.note(hz(chord[arp] + 12), t, 0.16, 'square', 0.07, 2200);                             // arpeggio
+    }
+    if (step % 32 === 0) for (const n of chord) this.note(hz(n), t, 4.2, 'sawtooth', 0.05, 900, 0.5); // pad
+    if (s % 4 === 0) this.kick(t);
+    if (s % 8 === 4) this.hit(t, 0.16, 1800, 0.3);   // snare
+    if (s % 2 === 0) this.hit(t, 0.035, 8000, 0.1);  // hat
+  },
+
+  note(freq, t, dur, type, vol, cutoff, attack = 0.005) {
+    const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    f.type = 'lowpass';
+    f.frequency.value = cutoff;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setTargetAtTime(0, t + dur * 0.6, dur * 0.18);
+    o.connect(f); f.connect(g); g.connect(this.musicGain);
+    o.start(t);
+    o.stop(t + dur * 1.6);
+  },
+
+  kick(t) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.75, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g); g.connect(this.musicGain);
+    o.start(t);
+    o.stop(t + 0.24);
+  },
+
+  hit(t, dur, freq, vol) {
+    const n = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    n.buffer = this.noiseBuffer();
+    f.type = 'highpass';
+    f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    n.connect(f); f.connect(g); g.connect(this.musicGain);
+    n.start(t, Math.random());
+    n.stop(t + dur);
   },
 
   // ---------- One-shot helpers ----------
@@ -129,6 +253,10 @@ export const Sound = {
     // whoosh as an enemy car is passed
     this.noise(0.25, 0.18, 2500);
     this.blip(600, 0.15, 'sine', 0.12, 900);
+  },
+
+  tick() {
+    this.blip(440, 0.14, 'square', 0.2);
   },
 
   crash() {

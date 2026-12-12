@@ -4,145 +4,157 @@
 
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad } from './road.js';
-import { resetPlayer, setCarColor, setCarGloss, applyCarCustomization, carColorIdx, carGloss } from './player.js';
+import { resetPlayer, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
-import { resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
-import { formatTime, finalScoreEl, newBestEl, bestEl, bestTimeEl, refreshBestDisplay } from './hud.js';
-import { setTogglePause } from './input.js';
+import { clearEffects } from './effects.js';
+import { resetDayTime, getTimeMode, setTimeMode, updateDayNight, updateSceneColors } from './daynight.js';
+import { formatTime, toKmh, resetHud, setHudVisible } from './hud.js';
+import { setTogglePause, setToggleMute, clearKeys } from './input.js';
+import { getQuality, setQuality } from './postfx.js';
 import { Sound } from '../sound.js';
 
-const overlay = document.getElementById('overlay');
-const gameoverEl = document.getElementById('gameover');
-const pauseBtn = document.getElementById('pauseBtn');
-const pauseOverlay = document.getElementById('pauseOverlay');
+const $ = id => document.getElementById(id);
+const overlay = $('overlay'), gameoverEl = $('gameover');
+const pauseBtn = $('pauseBtn'), pauseOverlay = $('pauseOverlay'), nitroBtn = $('nitroBtn');
+
+function setPlayingUI(on) {
+  setHudVisible(on);
+  pauseBtn.classList.toggle('hidden', !on);
+  nitroBtn.classList.toggle('hidden', !on);
+}
+
+function clearTraffic() {
+  clearEnemies();
+  clearObstacles();
+  clearCollectibles();
+  clearEffects();
+}
 
 // ---------- Pause ----------
 export function togglePause() {
-  if (!state.running) return;
+  if (!state.running || state.crashing) return;
   state.paused = !state.paused;
+  clearKeys();
   pauseOverlay.classList.toggle('hidden', !state.paused);
   pauseBtn.classList.toggle('hidden', state.paused);
   if (state.paused) {
     Sound.stopEngine();
+    Sound.stopMusic();
   } else {
+    document.activeElement?.blur();
     Sound.resume();
     Sound.startEngine();
+    Sound.startMusic();
   }
 }
 setTogglePause(togglePause);
-
-document.getElementById('resumeBtn').addEventListener('click', togglePause);
+$('resumeBtn').addEventListener('click', togglePause);
 pauseBtn.addEventListener('click', togglePause);
 
 // ---------- Mute ----------
-const muteBtn = document.getElementById('muteBtn');
-muteBtn.addEventListener('click', () => {
+const muteBtn = $('muteBtn');
+function toggleMute() {
   Sound.init();
-  const muted = Sound.toggleMute();
-  muteBtn.textContent = muted ? '🔇' : '🔊';
-});
+  muteBtn.textContent = Sound.toggleMute() ? '🔇' : '🔊';
+  muteBtn.blur();
+}
+setToggleMute(toggleMute);
+muteBtn.addEventListener('click', toggleMute);
 
 // ---------- Start / Game over ----------
 export function startGame() {
+  document.activeElement?.blur(); // Space is nitro, not "click the button again"
+  clearKeys();
   resetState();
   resetRoad();
   resetPlayer();
-  clearEnemies();
-  clearCollectibles();
-  clearObstacles();
+  clearTraffic();
 
   resetDayTime();
+  updateSceneColors(1, true);
   updateDayNight(0); // apply the chosen mode immediately
 
+  resetHud();
+  setPlayingUI(true);
   pauseOverlay.classList.add('hidden');
-  pauseBtn.classList.remove('hidden');
+  overlay.classList.add('hidden');
+  gameoverEl.classList.add('hidden');
 
   Sound.init();
   Sound.resume();
-  Sound.startGame();
   Sound.startEngine();
-
-  overlay.classList.add('hidden');
-  gameoverEl.classList.add('hidden');
+  Sound.startMusic();
 }
 
+// Called once the crash sequence has finished
 export function gameOver() {
   state.running = false;
-  state.paused = false;
-  pauseOverlay.classList.add('hidden');
-  pauseBtn.classList.add('hidden');
-  state.shake = 1;
-  Sound.stopEngine();
-  Sound.crash();
-  finalScoreEl.textContent = Math.floor(state.score);
+  state.crashing = false;
+  state.ended = true;
+  state.speed = 0;
+  Sound.stopMusic();
+  setPlayingUI(false);
 
-  // stats
-  document.getElementById('statCars').textContent = state.carsPassed;
-  document.getElementById('statDistance').textContent = Math.floor(state.distance);
-  document.getElementById('statTopSpeed').textContent = Math.floor(state.topSpeed * 2.4);
-
-  // best score / time
   const newBest = saveBest(state.score, state.elapsed);
-  if (newBest) {
-    bestEl.textContent = state.best;
-    newBestEl.classList.remove('hidden');
-    setTimeout(() => Sound.newBest(), 700);
-  } else {
-    newBestEl.classList.add('hidden');
-  }
-  if (state.elapsed > state.bestTime) {
-    bestTimeEl.textContent = formatTime(state.bestTime);
-  }
-
-  setTimeout(() => gameoverEl.classList.remove('hidden'), 600);
+  $('finalScore').textContent = Math.floor(state.score);
+  $('statCars').textContent = state.carsPassed;
+  $('statDistance').textContent = Math.floor(state.distance);
+  $('statTopSpeed').textContent = toKmh(state.topSpeed);
+  $('statNear').textContent = state.nearMissCount;
+  $('statCombo').textContent = `×${state.bestCombo}`;
+  $('statTime').textContent = formatTime(state.elapsed);
+  $('newBest').classList.toggle('hidden', !newBest);
+  if (newBest) Sound.newBest();
+  refreshBest();
+  gameoverEl.classList.remove('hidden');
 }
 
-document.getElementById('startBtn').addEventListener('click', startGame);
-document.getElementById('restartBtn').addEventListener('click', startGame);
-
-// ---------- Car customization UI ----------
-const colorPickerEl = document.getElementById('colorPicker');
-const glossToggleEl = document.getElementById('glossToggle');
-
-function refreshCustomizationUI() {
-  colorPickerEl.querySelectorAll('.color-swatch').forEach((el, i) => {
-    el.classList.toggle('selected', i === carColorIdx);
-  });
-  glossToggleEl.textContent = carGloss === 1 ? '✨ تلميع: مفعّل' : '🎨 تلميع: مطفي';
+function refreshBest() {
+  const time = state.bestTime > 0 ? formatTime(state.bestTime) : '--:--';
+  for (const el of document.querySelectorAll('[data-best]')) el.textContent = state.best;
+  for (const el of document.querySelectorAll('[data-best-time]')) el.textContent = time;
 }
 
-colorPickerEl.querySelectorAll('.color-swatch').forEach((el) => {
-  el.addEventListener('click', () => {
-    setCarColor(Number(el.dataset.idx));
-    refreshCustomizationUI();
-  });
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+$('menuBtn').addEventListener('click', () => {
+  clearTraffic();
+  state.ended = false;
+  gameoverEl.classList.add('hidden');
+  overlay.classList.remove('hidden');
 });
 
-glossToggleEl.addEventListener('click', () => {
-  setCarGloss(carGloss === 1 ? 0 : 1);
-  refreshCustomizationUI();
-});
+// ---------- Pickers ----------
+const colorButtons = [...document.querySelectorAll('.color-swatch')];
+const modeButtons = [...document.querySelectorAll('[data-mode]')];
+const glossBtn = $('glossToggle'), qualityBtn = $('qualityToggle');
 
-// ---------- Time-of-day mode picker ----------
-const timeModePickerEl = document.getElementById('timeModePicker');
-
-function refreshTimeModeUI() {
-  timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
-    el.classList.toggle('active', el.dataset.mode === getTimeMode());
-  });
+function refreshPickers() {
+  colorButtons.forEach((el, i) => el.classList.toggle('selected', i === carColorIdx));
+  modeButtons.forEach(el => el.classList.toggle('active', el.dataset.mode === getTimeMode()));
+  glossBtn.textContent = carGloss ? '✨ طلاء لامع' : '🎨 طلاء مطفي';
+  glossBtn.classList.toggle('active', !!carGloss);
+  const high = getQuality() === 'high';
+  qualityBtn.textContent = high ? '💎 جودة عالية' : '⚡ جودة منخفضة';
+  qualityBtn.classList.toggle('active', high);
 }
 
-timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
+for (const el of colorButtons) {
+  el.addEventListener('click', () => { setCarColor(Number(el.dataset.idx)); refreshPickers(); });
+}
+for (const el of modeButtons) {
   el.addEventListener('click', () => {
     setTimeMode(el.dataset.mode);
-    refreshTimeModeUI();
+    resetDayTime();
+    refreshPickers();
     updateDayNight(0); // preview the chosen mode on the menu scene
   });
-});
+}
+glossBtn.addEventListener('click', () => { setCarGloss(carGloss ? 0 : 1); refreshPickers(); });
+qualityBtn.addEventListener('click', () => { setQuality(getQuality() === 'high' ? 'low' : 'high'); refreshPickers(); });
 
 // ---------- Initial display ----------
-refreshBestDisplay();
-refreshTimeModeUI();
-refreshCustomizationUI();
+refreshBest();
+refreshPickers();
