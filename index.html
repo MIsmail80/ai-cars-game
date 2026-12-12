@@ -2,8 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Night Racer — Atari Reimagined</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>" />
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -15,113 +16,132 @@
   </script>
 </head>
 <body>
-  <div id="hud">
-    <div class="hud-box">
-      <span class="hud-label">النقاط</span>
-      <span id="score">0</span>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+
+  <!-- ========== HUD ========== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div id="score">0</div>
+      <div class="hud-meta">
+        <span>المستوى <b id="level">1</b></span>
+        <span class="dot"></span>
+        <span><b id="timer">00:00</b></span>
+        <span class="dot"></span>
+        <span>الأفضل <b data-best>0</b></span>
+      </div>
+      <div id="combo" dir="ltr">
+        <span id="comboMul">×2</span>
+        <div class="combo-track"><div id="comboBar"></div></div>
+      </div>
     </div>
-    <div class="hud-box">
-      <span class="hud-label">السرعة</span>
-      <span id="speed">0</span>
-      <span class="hud-unit">كم/س</span>
+
+    <div id="gauge">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="speedGrad" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#00fff0" />
+            <stop offset="1" stop-color="#ff00c8" />
+          </linearGradient>
+        </defs>
+        <path class="track" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" />
+        <path id="speedArc" pathLength="100" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" />
+        <path class="track thin" d="M 53.3 146.7 A 66 66 0 1 1 146.7 146.7" />
+        <path id="nitroArc" pathLength="100" d="M 53.3 146.7 A 66 66 0 1 1 146.7 146.7" />
+      </svg>
+      <div class="gauge-text">
+        <span id="speed">0</span>
+        <span class="unit">كم/س</span>
+        <span class="nitro-label">نيترو</span>
+      </div>
     </div>
-    <div class="hud-box">
-      <span class="hud-label">المستوى</span>
-      <span id="level">1</span>
-    </div>
-    <div class="hud-box">
-      <span class="hud-label">الوقت</span>
-      <span id="timer">00:00</span>
-    </div>
-    <div class="hud-box">
-      <span class="hud-label">أفضل نتيجة</span>
-      <span id="best">0</span>
-    </div>
-    <div class="hud-box">
-      <span class="hud-label">أفضل وقت</span>
-      <span id="bestTime">--:--</span>
-    </div>
-    <div class="hud-box">
-      <span class="hud-label">مرور قريب</span>
-      <span id="nearMiss">0</span>
-    </div>
-    <div class="hud-box nitro-box">
-      <span class="hud-label">نيترو</span>
-      <div class="nitro-bar"><div id="nitroFill" class="nitro-fill"></div></div>
+  </div>
+  <div id="popups"></div>
+  <div id="banner"></div>
+
+  <button id="muteBtn" class="round-btn" title="كتم الصوت (M)">🔊</button>
+  <button id="pauseBtn" class="round-btn hidden" title="إيقاف مؤقت (P)">⏸️</button>
+  <button id="nitroBtn" class="hidden" title="نيترو">🔥</button>
+
+  <!-- ========== Main menu ========== -->
+  <div id="overlay" class="overlay side">
+    <div class="panel">
+      <h1 class="title" dir="ltr">NIGHT RACER</h1>
+      <p class="subtitle">أفضل نتيجة <b data-best>0</b> &nbsp;·&nbsp; أطول جولة <b data-best-time>--:--</b></p>
+
+      <button id="startBtn" class="primary">ابدأ السباق</button>
+
+      <div class="group">
+        <p class="group-title">لون السيارة</p>
+        <div class="color-picker">
+          <button class="color-swatch" data-idx="0" style="--c:#00e5ff" title="سماوي"></button>
+          <button class="color-swatch" data-idx="1" style="--c:#ff3355" title="أحمر"></button>
+          <button class="color-swatch" data-idx="2" style="--c:#ffaa00" title="برتقالي"></button>
+          <button class="color-swatch" data-idx="3" style="--c:#9d4dff" title="بنفسجي"></button>
+          <button class="color-swatch" data-idx="4" style="--c:#33ff88" title="أخضر"></button>
+          <button class="color-swatch" data-idx="5" style="--c:#ff66cc" title="وردي"></button>
+          <button class="color-swatch" data-idx="6" style="--c:#ffee00" title="أصفر"></button>
+          <button class="color-swatch" data-idx="7" style="--c:#ffffff" title="أبيض"></button>
+        </div>
+      </div>
+
+      <div class="group">
+        <p class="group-title">وقت الجولة</p>
+        <div class="row">
+          <button class="chip" data-mode="night">🌙 ليل</button>
+          <button class="chip" data-mode="day">☀️ نهار</button>
+          <button class="chip" data-mode="cycle">🌗 دورة</button>
+        </div>
+      </div>
+
+      <div class="group row">
+        <button id="glossToggle" class="chip"></button>
+        <button id="qualityToggle" class="chip"></button>
+      </div>
+
+      <details class="help">
+        <summary>طريقة اللعب</summary>
+        <ul>
+          <li><kbd>→</kbd> <kbd>←</kbd> تغيير الحارة &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> تسريع وفرامل</li>
+          <li><kbd>Space</kbd> نيترو &nbsp; <kbd>P</kbd> إيقاف &nbsp; <kbd>M</kbd> صوت</li>
+          <li>📱 المس يمين أو شمال الشاشة، وزر 🔥 للنيترو</li>
+          <li>⚡ الصواعق والمرور القريب يرفعوا المضاعف لحد ×5</li>
+          <li>🚧 المخاريط تنهي الجولة، والزيت يخليك تنزلق</li>
+        </ul>
+      </details>
+      <p class="credits">السيارة: Toyota AE86 بواسطة <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> (CC-BY 3.0)</p>
     </div>
   </div>
 
-  <div id="overlay" class="overlay">
+  <!-- ========== Results ========== -->
+  <div id="gameover" class="overlay side hidden">
     <div class="panel">
-      <h1 class="title">NIGHT&nbsp;RACER</h1>
-      <p class="subtitle">سباق ليلي بأسلوب Atari — لكن بمظهر مودرن</p>
-      <div class="controls-help">
-        <p>⬅️ ➡️ أو A / D &nbsp;—&nbsp; تغيير المسار</p>
-        <p>⬆️ أو W &nbsp;—&nbsp; تسريع &nbsp;&nbsp; ⬇️ أو S &nbsp;—&nbsp; فرامل</p>
-        <p>🔥 مسافة (Space) &nbsp;—&nbsp; نيترو/توربو</p>
-        <p>⏸️ P أو Esc &nbsp;—&nbsp; إيقاف مؤقت واستكمال</p>
-        <p>📱 على الموبايل: المس يمين / شمال الشاشة، نقرة مزدوجة يمين = نيترو</p>
-        <p>⚡ اجمع الصواعق والعملات للنقاط الإضافية!</p>
-        <p>🚗 مرور قريب = نقاط مكافأة!</p>
-        <p>🚧 تجنب المخارط وبقع الزيت!</p>
-        <p>🌙☀️ اختر وقت الجولة: ليل ثابت، نهار ثابت، أو دورة ليل ونهار!</p>
-      </div>
-      <div class="customize">
-        <p class="customize-title">🌙 اختر وقت الجولة</p>
-        <div id="timeModePicker" class="time-mode-picker">
-          <button class="time-mode-btn" data-mode="night">🌙 ليل</button>
-          <button class="time-mode-btn" data-mode="day">☀️ نهار</button>
-          <button class="time-mode-btn" data-mode="cycle">🌗 ليل ونهار</button>
-        </div>
-      </div>
-      <div class="customize">
-        <p class="customize-title">🎨 خصّص سيارتك</p>
-        <div id="colorPicker" class="color-picker">
-          <button class="color-swatch" data-idx="0" style="background:#00e5ff" title="سماوي"></button>
-          <button class="color-swatch" data-idx="1" style="background:#ff3355" title="أحمر"></button>
-          <button class="color-swatch" data-idx="2" style="background:#ffaa00" title="برتقالي"></button>
-          <button class="color-swatch" data-idx="3" style="background:#9d4dff" title="بنفسجي"></button>
-          <button class="color-swatch" data-idx="4" style="background:#33ff88" title="أخضر"></button>
-          <button class="color-swatch" data-idx="5" style="background:#ff66cc" title="وردي"></button>
-          <button class="color-swatch" data-idx="6" style="background:#ffee00" title="أصفر"></button>
-          <button class="color-swatch" data-idx="7" style="background:#ffffff" title="أبيض"></button>
-        </div>
-        <button id="glossToggle" class="gloss-btn">🎨 تلميع: مطفي</button>
-      </div>
-      <button id="startBtn">ابدأ اللعب</button>
-      <p class="hint">تجنّب السيارات واجمع أكبر عدد من النقاط!</p>
-      <p class="credits">سيارة اللاعب: Toyota AE86 بواسطة <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> (رخصة CC-BY 3.0)</p>
-    </div>
-  </div>
-
-  <div id="gameover" class="overlay hidden">
-    <div class="panel">
-      <h1 class="title small">انتهت اللعبة</h1>
-      <p class="subtitle">نتيجتك: <span id="finalScore">0</span></p>
-      <div class="stats">
-        <div class="stat-box"><span class="stat-label">سيارات مُتجاوزة</span><span id="statCars" class="stat-value">0</span></div>
-        <div class="stat-box"><span class="stat-label">أطول مسافة (م)</span><span id="statDistance" class="stat-value">0</span></div>
-        <div class="stat-box"><span class="stat-label">أعلى سرعة (كم/س)</span><span id="statTopSpeed" class="stat-value">0</span></div>
-      </div>
+      <p class="subtitle">انتهت الجولة</p>
+      <div id="finalScore">0</div>
       <p id="newBest" class="newbest hidden">🏆 رقم قياسي جديد!</p>
-      <button id="restartBtn">العب مرة أخرى</button>
+      <div class="stats">
+        <div><b id="statTime">00:00</b><span>الوقت</span></div>
+        <div><b id="statDistance">0</b><span>المسافة (م)</span></div>
+        <div><b id="statTopSpeed">0</b><span>أعلى سرعة</span></div>
+        <div><b id="statCars">0</b><span>سيارات متجاوزة</span></div>
+        <div><b id="statNear">0</b><span>مرور قريب</span></div>
+        <div><b id="statCombo" dir="ltr">×1</b><span>أعلى مضاعف</span></div>
+      </div>
+      <button id="restartBtn" class="primary">العب مرة أخرى</button>
+      <button id="menuBtn" class="chip">القائمة الرئيسية</button>
+      <p class="credits">أفضل نتيجة <b data-best>0</b> · أطول جولة <b data-best-time>--:--</b></p>
     </div>
   </div>
 
-  <button id="pauseBtn" class="hidden" title="إيقاف مؤقت (P)">⏸️</button>
-
+  <!-- ========== Pause ========== -->
   <div id="pauseOverlay" class="overlay hidden">
     <div class="panel">
-      <h1 class="title small">⏸️ إيقاف مؤقت</h1>
-      <p class="subtitle">اللعبة متوقفة — خد نفس وارجع للسباق!</p>
-      <button id="resumeBtn">▶️ استكمال اللعب</button>
-      <p class="hint">أو اضغط P / Esc للمتابعة</p>
+      <h1 class="heading">إيقاف مؤقت</h1>
+      <button id="resumeBtn" class="primary">استكمال اللعب</button>
+      <p class="credits">أو اضغط <kbd>P</kbd> / <kbd>Esc</kbd></p>
     </div>
   </div>
 
-  <button id="muteBtn" title="كتم الصوت">🔊</button>
-
-  <canvas id="game"></canvas>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

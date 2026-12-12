@@ -1,142 +1,155 @@
 // ============================================================
-//  Road — curved road geometry, center function, and mesh
+//  Road — track curve, ribbon geometry (asphalt, rails, neon trims)
 // ============================================================
 
 import * as THREE from 'three';
-import { ROAD_WIDTH, SEGMENT_LENGTH } from './config.js';
-import { gridTex, poles, layoutPoles } from './scene.js';
+import { ROAD_WIDTH } from './config.js';
 
-// ---------- Curved road state ----------
-// Mutable state lives in a single object so other modules can update it
-// without needing ES-module live-binding reassignment.
+// The track is a pure function of travelled distance, so every point on it is
+// fixed in the world and everything on the road scrolls consistently.
 export const roadState = {
-  distance: 0,               // total distance traveled this run
-  curveAmp: 0,               // current curve amplitude (eased)
-  curveTargetAmp: 0,         // where the amplitude is heading
+  distance: 0,
   curvePhase: Math.random() * 100, // randomizes curve pattern per run
 };
 
 export function roadCenterX(z) {
   const d = roadState.distance - z;
-  return roadState.curveAmp * (
-    Math.sin(d * 0.012 + roadState.curvePhase) +
-    0.5 * Math.sin(d * 0.005 + roadState.curvePhase * 1.7)
-  );
+  const p = roadState.curvePhase;
+  const envelope = THREE.MathUtils.smoothstep(d, 60, 380) * (6 + 5 * Math.sin(d * 0.0023 + p * 1.3));
+  return envelope * (Math.sin(d * 0.013 + p) + 0.45 * Math.sin(d * 0.0057 + p * 1.7));
+}
+
+// Yaw (rotation.y) that points a -Z-facing object along the road at z
+export function roadHeading(z) {
+  return -Math.atan((roadCenterX(z - 2) - roadCenterX(z + 2)) / 4);
 }
 
 export function resetRoad() {
   roadState.distance = 0;
   roadState.curvePhase = Math.random() * 100;
-  roadState.curveAmp = 0;
-  roadState.curveTargetAmp = 0;
 }
 
-// ---------- Road texture ----------
-function makeRoadTexture() {
+// ---------- Textures ----------
+const TEX_LEN = 28; // world units covered by one texture repeat (two lane dashes)
+const PX = 512 / ROAD_WIDTH;
+
+function makeCanvasTexture(w, h, draw) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 1024;
-  const g = c.getContext('2d');
-  g.fillStyle = '#12121c';
-  g.fillRect(0, 0, 256, 1024);
-
-  // edge neon lines
-  g.fillStyle = '#00fff0';
-  g.fillRect(6, 0, 6, 1024);
-  g.fillRect(244, 0, 6, 1024);
-
-  // dashed lane dividers
-  g.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  for (let y = 0; y < 1024; y += 128) {
-    g.fillRect(85, y, 5, 64);
-    g.fillRect(166, y, 5, 64);
-  }
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
   const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 16;
   return tex;
 }
 
-export const roadTex = makeRoadTexture();
+function drawMarkings(g, w, h, edge, dash) {
+  g.fillStyle = edge;
+  for (const x of [-6.5, 6.5]) g.fillRect(w / 2 + x * PX - 4, 0, 8, h);
+  g.fillStyle = dash;
+  const dashPx = (5 / TEX_LEN) * h;
+  for (const x of [-2.1, 2.1]) {
+    for (let i = 0; i < 2; i++) g.fillRect(w / 2 + x * PX - 3, i * h / 2 + 40, 6, dashPx);
+  }
+}
 
-// ---------- Road ribbon geometry ----------
-const ROAD_ROWS = 120;
-const ROAD_Z_MIN = -SEGMENT_LENGTH + 80;
-const ROAD_Z_MAX = 80;
+const roadMap = makeCanvasTexture(512, 1024, (g, w, h) => {
+  g.fillStyle = '#2b2b36';
+  g.fillRect(0, 0, w, h);
+  // asphalt grain
+  for (let i = 0; i < 26000; i++) {
+    const v = Math.random();
+    g.fillStyle = v > 0.5 ? `rgba(255,255,255,${v * 0.07})` : `rgba(0,0,0,${0.22 - v * 0.2})`;
+    g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+  // darker tyre tracks in each lane
+  for (const lane of [-4.2, 0, 4.2]) {
+    for (const t of [-0.8, 0.8]) {
+      const x = w / 2 + (lane + t) * PX;
+      const grad = g.createLinearGradient(x - 14, 0, x + 14, 0);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(x - 14, 0, 28, h);
+    }
+  }
+  drawMarkings(g, w, h, '#b8fffa', '#e8e8f0');
+});
 
-const roadGeo = new THREE.BufferGeometry();
-{
-  const positions = new Float32Array((ROAD_ROWS + 1) * 2 * 3);
-  const uvs = new Float32Array((ROAD_ROWS + 1) * 2 * 2);
+const roadGlowMap = makeCanvasTexture(512, 1024, (g, w, h) => {
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, w, h);
+  drawMarkings(g, w, h, '#00fff0', '#55556a');
+});
+
+// ---------- Ribbons that follow the curve ----------
+const ROWS = 130;
+const Z_MIN = -320;
+const Z_MAX = 70;
+const rowZ = i => Z_MIN + (i / ROWS) * (Z_MAX - Z_MIN);
+const ribbons = [];
+
+// a/b: the two edges of the strip as [offset from road centre, height]
+function makeRibbon(a, b, material) {
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array((ROWS + 1) * 6);
+  const normals = new Float32Array((ROWS + 1) * 6);
+  const uvs = new Float32Array((ROWS + 1) * 4);
   const indices = [];
-  for (let i = 0; i < ROAD_ROWS; i++) {
-    const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
-    indices.push(a, c, b, b, c, d);
+  const flat = a[1] === b[1];
+  for (let i = 0; i <= ROWS; i++) {
+    const v = rowZ(i) / TEX_LEN;
+    uvs.set([0, v, 1, v], i * 4);
+    for (const k of [0, 3]) normals.set(flat ? [0, 1, 0] : [-Math.sign(a[0]), 0, 0], i * 6 + k);
+    if (i < ROWS) {
+      const n = i * 2;
+      indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+    }
   }
-  for (let i = 0; i <= ROAD_ROWS; i++) {
-    const v = i / ROAD_ROWS;
-    uvs[i * 4] = 0; uvs[i * 4 + 1] = v * 30;
-    uvs[i * 4 + 2] = 1; uvs[i * 4 + 3] = v * 30;
-  }
-  roadGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  roadGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  roadGeo.setIndex(indices);
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  ribbons.push({ a, b, attr: geo.attributes.position });
+  return mesh;
 }
 
-export const road = new THREE.Mesh(
-  roadGeo,
-  new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 })
-);
-road.position.y = 0.01;
-road.receiveShadow = true;
-road.frustumCulled = false;
+export const roadMat = new THREE.MeshStandardMaterial({
+  map: roadMap, emissiveMap: roadGlowMap, emissive: 0xffffff, roughness: 0.7, metalness: 0.1,
+});
+export const railMat = new THREE.MeshStandardMaterial({
+  color: 0x6a6a88, metalness: 0.15, roughness: 0.6, side: THREE.DoubleSide,
+});
+export const trimMat = new THREE.MeshBasicMaterial({ color: 0xff00c8, side: THREE.DoubleSide });
 
-export function updateRoadGeometry() {
-  const pos = roadGeo.attributes.position;
-  const rowLen = (ROAD_Z_MAX - ROAD_Z_MIN) / ROAD_ROWS;
-  for (let i = 0; i <= ROAD_ROWS; i++) {
-    const z = ROAD_Z_MIN + i * rowLen;
-    const cx = roadCenterX(z);
-    pos.setXYZ(i * 2, cx - ROAD_WIDTH / 2, 0, z);
-    pos.setXYZ(i * 2 + 1, cx + ROAD_WIDTH / 2, 0, z);
-  }
-  pos.needsUpdate = true;
-  roadGeo.computeVertexNormals();
+export const roadGroup = new THREE.Group();
+const half = ROAD_WIDTH / 2;
+const asphalt = makeRibbon([-half, 0.02], [half, 0.02], roadMat);
+asphalt.receiveShadow = true;
+roadGroup.add(asphalt);
+for (const s of [-1, 1]) {
+  roadGroup.add(makeRibbon([s * (half + 0.25), 0.28], [s * (half + 0.25), 0.78], railMat));
+  roadGroup.add(makeRibbon([s * (half + 0.24), 0.8], [s * (half + 0.24), 0.92], trimMat));
 }
-
-// Initialize geometry
-updateRoadGeometry();
 
 // ---------- Per-frame world scroll ----------
-// Advances the road distance, eases the curve amplitude, scrolls textures,
-// rebuilds the road geometry, and recycles the roadside poles.
-export function updateRoad(move, dt) {
+export function updateRoad(move) {
   roadState.distance += move;
-  gridTex.offset.y -= move / (SEGMENT_LENGTH * 2 / 60);
-  // scroll the road texture with the world (uv v maps to world z)
-  roadTex.offset.y = -(roadState.distance / (ROAD_Z_MAX - ROAD_Z_MIN)) * 30;
+  roadMap.offset.y = roadGlowMap.offset.y = -(roadState.distance / TEX_LEN) % 1;
 
-  // curve amplitude eases in/out over time for varied road shapes
-  if (Math.abs(roadState.curveAmp - roadState.curveTargetAmp) < 0.05) {
-    roadState.curveTargetAmp = Math.random() < 0.5 ? 0 : 3 + Math.random() * 5;
+  for (let i = 0; i <= ROWS; i++) {
+    const z = rowZ(i);
+    const cx = roadCenterX(z);
+    for (const { a, b, attr } of ribbons) {
+      attr.setXYZ(i * 2, cx + a[0], a[1], z);
+      attr.setXYZ(i * 2 + 1, cx + b[0], b[1], z);
+    }
   }
-  roadState.curveAmp = THREE.MathUtils.lerp(roadState.curveAmp, roadState.curveTargetAmp, dt * 0.15);
-  updateRoadGeometry();
-
-  // poles recycle
-  for (const pole of poles) {
-    pole.position.z += move;
-    if (pole.position.z > 20) pole.position.z -= SEGMENT_LENGTH;
-  }
-  layoutPoles();
+  for (const r of ribbons) r.attr.needsUpdate = true;
 }
 
-// Slow idle drift used on the menu / game-over screens
-export function updateScenery(dt) {
-  gridTex.offset.y -= dt * 0.075;
-  for (const pole of poles) {
-    pole.position.z += dt * 12;
-    if (pole.position.z > 20) pole.position.z -= SEGMENT_LENGTH;
-  }
-  layoutPoles();
-}
-
-export { ROAD_Z_MIN, ROAD_Z_MAX };
+updateRoad(0);

@@ -1,21 +1,24 @@
 // ============================================================
-//  HUD — DOM references, formatting, nitro bar, score display
+//  HUD — formatting, gauge, combo, popups, banner
 // ============================================================
 
+import * as THREE from 'three';
+import { COMBO_WINDOW } from './config.js';
 import { state } from './state.js';
 import { keys } from './input.js';
+import { camera } from './scene.js';
+import { player } from './player.js';
 import { Sound } from '../sound.js';
 
-export const scoreEl = document.getElementById('score');
-export const speedEl = document.getElementById('speed');
-export const finalScoreEl = document.getElementById('finalScore');
-export const newBestEl = document.getElementById('newBest');
-export const timerEl = document.getElementById('timer');
-export const levelEl = document.getElementById('level');
-export const nearMissEl = document.getElementById('nearMiss');
-export const nitroFillEl = document.getElementById('nitroFill');
-export const bestEl = document.getElementById('best');
-export const bestTimeEl = document.getElementById('bestTime');
+const $ = id => document.getElementById(id);
+const hudEl = $('hud'), scoreEl = $('score'), speedEl = $('speed'), timerEl = $('timer'), levelEl = $('level');
+const speedArc = $('speedArc'), nitroArc = $('nitroArc'), gaugeEl = $('gauge');
+const comboEl = $('combo'), comboMul = $('comboMul'), comboBar = $('comboBar');
+const popupsEl = $('popups'), bannerEl = $('banner'), vignetteEl = $('vignette');
+
+const KMH = 2.4; // world units/s → displayed km/h
+const MAX_KMH = 310;
+export const toKmh = v => Math.floor(v * KMH);
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -23,44 +26,83 @@ export function formatTime(seconds) {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-export function refreshBestDisplay() {
-  bestEl.textContent = state.best;
-  bestTimeEl.textContent = state.bestTime > 0 ? formatTime(state.bestTime) : '--:--';
+export function setHudVisible(v) {
+  hudEl.classList.toggle('hidden', !v);
+  if (!v) vignetteEl.classList.remove('boost');
 }
 
 // ---------- Nitro ----------
-export function activateNitro() {
-  if (state.nitro > 10 && !state.nitroActive) {
+export function updateNitro(dt) {
+  state.nitroTouch = Math.max(0, state.nitroTouch - dt);
+  const want = keys.Space || keys.ShiftLeft || keys.ShiftRight || keys.TouchNitro || state.nitroTouch > 0;
+  if (!state.nitroActive && want && state.nitro > 10) {
     state.nitroActive = true;
     Sound.nitro();
+  } else if (state.nitroActive && (!want || state.nitro <= 0)) {
+    state.nitroActive = false;
+    state.nitroTouch = 0;
   }
+  const rate = state.nitroActive ? -state.nitroDrain : state.nitroRegen;
+  state.nitro = THREE.MathUtils.clamp(state.nitro + rate * dt, 0, state.nitroMax);
 }
 
-export function updateNitro(dt) {
-  const wantNitro = keys['Space'] || keys['ShiftLeft'] || keys['ShiftRight'];
-  if (state.nitroActive) {
-    if (!wantNitro || state.nitro <= 0) {
-      state.nitroActive = false;
-    } else {
-      state.nitro -= state.nitroDrain * dt;
-      if (state.nitro <= 0) {
-        state.nitro = 0;
-        state.nitroActive = false;
-      }
-    }
-  } else if (wantNitro) {
-    activateNitro();
-  }
-  if (!state.nitroActive) {
-    state.nitro = Math.min(state.nitroMax, state.nitro + state.nitroRegen * dt);
-  }
-  nitroFillEl.style.width = state.nitro + '%';
-  nitroFillEl.classList.toggle('nitro-active', state.nitroActive);
+// ---------- Per-frame HUD ----------
+// Only touch the DOM when a displayed value actually changed.
+const shown = new Map();
+function setText(el, value) {
+  if (shown.get(el) === value) return;
+  shown.set(el, value);
+  el.textContent = value;
 }
 
-// ---------- Per-frame HUD text ----------
-export function updateHud(nitroMul) {
-  scoreEl.textContent = Math.floor(state.score);
-  speedEl.textContent = Math.floor(state.speed * nitroMul * 2.4); // fake km/h
-  timerEl.textContent = formatTime(state.elapsed);
+export function updateHud() {
+  const kmh = toKmh(state.speed * state.nitroMul);
+  setText(scoreEl, Math.floor(state.score));
+  setText(speedEl, kmh);
+  setText(timerEl, formatTime(state.elapsed));
+  setText(levelEl, state.level);
+  speedArc.style.strokeDasharray = `${Math.min(100, (kmh / MAX_KMH) * 100)} 200`;
+  nitroArc.style.strokeDasharray = `${state.nitro} 200`;
+  gaugeEl.classList.toggle('boost', state.nitroActive);
+  vignetteEl.classList.toggle('boost', state.nitroActive);
+}
+
+// ---------- Combo ----------
+export function showCombo() {
+  const on = state.comboTimer > 0 && state.combo > 1;
+  comboEl.classList.toggle('on', on);
+  if (!on) return;
+  setText(comboMul, `×${state.combo}`);
+  comboBar.style.transform = `scaleX(${state.comboTimer / COMBO_WINDOW})`;
+}
+
+// ---------- Floating score popups above the car ----------
+const _v = new THREE.Vector3();
+let popupSide = 1;
+export function popup(text, kind) {
+  _v.set(player.position.x, 2.2, 0).project(camera);
+  const el = document.createElement('div');
+  el.className = `popup ${kind}`;
+  el.textContent = text;
+  popupSide = -popupSide;
+  el.style.left = `${(_v.x * 0.5 + 0.5) * window.innerWidth + popupSide * 46}px`;
+  el.style.top = `${(-_v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  el.addEventListener('animationend', () => el.remove());
+  popupsEl.append(el);
+  while (popupsEl.children.length > 8) popupsEl.firstChild.remove();
+}
+
+// ---------- Centre banner (countdown, level up) ----------
+export function banner(text, kind = '') {
+  bannerEl.textContent = text;
+  bannerEl.className = kind;
+  void bannerEl.offsetWidth; // restart the CSS animation
+  bannerEl.classList.add('show');
+}
+
+export function resetHud() {
+  popupsEl.replaceChildren();
+  bannerEl.className = '';
+  showCombo();
+  updateHud();
 }

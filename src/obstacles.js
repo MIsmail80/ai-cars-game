@@ -6,63 +6,101 @@ import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z } from './config.js';
 import { roadCenterX } from './road.js';
 import { scene } from './scene.js';
+import { tint, box, merge } from './geo.js';
+import { enemies, makesWall } from './enemies.js';
 
 export const obstacles = [];
 
+// shared geometry/materials: spawning allocates no new GPU resources
+let shared = null;
+function assets() {
+  if (shared) return shared;
+  const cone = merge([
+    tint(new THREE.ConeGeometry(0.42, 1.2, 16).translate(0, 0.65, 0), 0xff5a00),
+    tint(new THREE.CylinderGeometry(0.2, 0.285, 0.24, 16).translate(0, 0.72, 0), 0xffffff),
+    tint(box(0.95, 0.08, 0.95, 0, 0.04, 0), 0xd94800),
+  ]);
+  shared = {
+    cone,
+    coneMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff4400, emissiveIntensity: 0.35 }),
+    slick: new THREE.CircleGeometry(1.6, 28).rotateX(-Math.PI / 2),
+    slickMat: new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.05, metalness: 0.9, transparent: true, opacity: 0.9 }),
+    sheen: new THREE.RingGeometry(1.05, 1.5, 28).rotateX(-Math.PI / 2),
+    sheenMat: new THREE.MeshBasicMaterial({ color: 0x9a66ff, transparent: true, opacity: 0.45 }),
+  };
+  return shared;
+}
+
 function buildCone() {
+  const a = assets();
   const group = new THREE.Group();
-  const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff3300, emissiveIntensity: 0.4 });
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 12), coneMat);
-  cone.position.y = 0.6;
-  cone.castShadow = true;
-  group.add(cone);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.9), coneMat);
-  base.position.y = 0.04;
-  group.add(base);
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 }));
-  stripe.position.y = 0.75;
-  group.add(stripe);
-  group.userData.obstacleType = 'cone';
+  // a row of two cones reads as a closed lane from far away
+  for (const x of [-0.75, 0.75]) {
+    const m = new THREE.Mesh(a.cone, a.coneMat);
+    m.position.x = x;
+    m.castShadow = true;
+    group.add(m);
+  }
   return group;
 }
 
 function buildOilSlick() {
+  const a = assets();
   const group = new THREE.Group();
-  const slick = new THREE.Mesh(
-    new THREE.CircleGeometry(1.6, 24),
-    new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 0.15, metalness: 0.9, transparent: true, opacity: 0.85 })
-  );
-  slick.rotation.x = -Math.PI / 2;
-  slick.position.y = 0.03;
-  group.add(slick);
-  const sheen = new THREE.Mesh(
-    new THREE.RingGeometry(1.1, 1.5, 24),
-    new THREE.MeshBasicMaterial({ color: 0x6644aa, transparent: true, opacity: 0.35 })
-  );
-  sheen.rotation.x = -Math.PI / 2;
-  sheen.position.y = 0.04;
-  group.add(sheen);
-  group.userData.obstacleType = 'oil';
+  const slick = new THREE.Mesh(a.slick, a.slickMat);
+  slick.position.y = 0.05;
+  const sheen = new THREE.Mesh(a.sheen, a.sheenMat);
+  sheen.position.y = 0.06;
+  group.add(slick, sheen);
+  group.scale.set(1, 1, 1.35);
   return group;
 }
 
 export function spawnObstacle() {
-  const lane = LANES[Math.floor(Math.random() * LANES.length)];
-  const type = Math.random() < 0.5 ? 'cone' : 'oil';
-  const obstacle = type === 'cone' ? buildCone() : buildOilSlick();
   const z = SPAWN_Z - Math.random() * 40;
-  obstacle.position.set(roadCenterX(z) + lane, 0, z);
-  obstacle.userData.laneOffset = lane;
-  scene.add(obstacle);
-  obstacles.push(obstacle);
+  const type = Math.random() < 0.5 ? 'cone' : 'oil';
+  const lanes = LANES.map((_, i) => i).filter(l =>
+    !enemies.some(e => (e.userData.lane === l || e.userData.fromLane === l) && Math.abs(e.position.z - z) < 12)
+    && !obstacles.some(o => o.userData.lane === l && Math.abs(o.position.z - z) < 12)
+    && (type === 'oil' || !makesWall(l, z)));
+  if (!lanes.length) return;
+  const lane = lanes[Math.floor(Math.random() * lanes.length)];
+  const o = type === 'cone' ? buildCone() : buildOilSlick();
+  o.position.set(roadCenterX(z) + LANES[lane], 0, z);
+  o.userData = { obstacleType: type, lane, laneX: LANES[lane], knock: null };
+  scene.add(o);
+  obstacles.push(o);
 }
 
-export function updateObstacles(move) {
+// Send a cone flying (hit by traffic or by the player)
+export function knockCone(o, speed) {
+  if (o.userData.knock) return;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  o.userData.knock = { vx: side * (3 + Math.random() * 4), vy: 6 + Math.random() * 3, vz: -speed * 0.9, spin: side * 9 };
+}
+
+export function updateObstacles(move, dt) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
+    const u = o.userData;
+    const k = u.knock;
     o.position.z += move;
-    o.position.x = roadCenterX(o.position.z) + o.userData.laneOffset;
+    if (k) {
+      k.vy -= 20 * dt;
+      o.position.y = Math.max(0.2, o.position.y + k.vy * dt);
+      o.position.z += k.vz * dt;
+      u.laneX += k.vx * dt;
+      o.rotation.x += k.spin * dt;
+      o.rotation.z += k.spin * 0.6 * dt;
+      if (o.position.y <= 0.2) { k.vy *= -0.4; k.vx *= 0.6; k.vz *= 0.7; k.spin *= 0.5; }
+    } else if (u.obstacleType === 'cone') {
+      for (const e of enemies) {
+        if (Math.abs(e.userData.laneX - u.laneX) < 1.8 && Math.abs(e.position.z - o.position.z) < e.userData.halfL) {
+          knockCone(o, e.userData.speed);
+        }
+      }
+    }
+    o.position.x = roadCenterX(o.position.z) + u.laneX;
     if (o.position.z > DESPAWN_Z) {
       scene.remove(o);
       obstacles.splice(i, 1);

@@ -1,16 +1,18 @@
 // ============================================================
-//  Player — car instance, GLB model loading, customization, wheels
+//  Player — car instance, GLB model loading, customization, driving feel
 // ============================================================
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAR_COLORS, LANES } from './config.js';
-import { buildCar } from './car.js';
-import { scene } from './scene.js';
-import { setUnderGlow } from './daynight.js';
+import { buildCar, contactShadow, wheelGeometry, wheelMat, tailMat, brakeMat } from './car.js';
+import { scene, envMap } from './scene.js';
+import { registerNightLight } from './daynight.js';
 import { state } from './state.js';
-import { roadCenterX } from './road.js';
+import { roadCenterX, roadHeading } from './road.js';
 import { keys, moveLane } from './input.js';
+
+const { damp, clamp } = THREE.MathUtils;
 
 // ---------- Customization state ----------
 const savedColorIdx = Number(localStorage.getItem('nightRacerCarColor') || 0);
@@ -31,187 +33,214 @@ export function setCarGloss(g) {
 }
 
 // ---------- Player car ----------
-export const player = buildCar(CAR_COLORS[carColorIdx], true);
-player.position.set(0, 0, 0);
+// player → body (sprung mass: rolls/pitches) + wheels (stay on the road)
+export const player = new THREE.Group();
+export const body = new THREE.Group();
+player.add(body, contactShadow(1.8, 4.4));
 scene.add(player);
 
-let playerModel = null;
-let playerBodyMat = null;
+let wheels = [];
+let wheelPivots = [];
+let paintMat = null;
+let brakeLights = [];
+
+// Simple car shown until the GLB arrives (or if it fails to load)
+const fallback = buildCar('sports', CAR_COLORS[carColorIdx]);
+player.add(fallback);
 
 export function applyCarCustomization() {
-  if (playerModel && playerBodyMat) {
-    playerBodyMat.color = new THREE.Color(CAR_COLORS[carColorIdx]);
-    playerBodyMat.roughness = carGloss === 1 ? 0.12 : 0.55;
-    playerBodyMat.metalness = carGloss === 1 ? 0.9 : 0.4;
-    return;
-  }
-  const bodyMat = player.children.find(c => c.isMesh && c.geometry.type === 'BoxGeometry' && c.geometry.parameters.height === 0.7)?.material;
-  if (bodyMat) {
-    bodyMat.color = new THREE.Color(CAR_COLORS[carColorIdx]);
-    bodyMat.roughness = carGloss === 1 ? 0.12 : 0.55;
-    bodyMat.metalness = carGloss === 1 ? 0.9 : 0.4;
-  }
+  fallback.userData.setColor(CAR_COLORS[carColorIdx]);
+  if (!paintMat) return;
+  paintMat.color.set(CAR_COLORS[carColorIdx]);
+  paintMat.roughness = carGloss ? 0.1 : 0.5;
+  paintMat.metalness = carGloss ? 0.75 : 0.2;
+  paintMat.envMapIntensity = carGloss ? 1.6 : 0.6;
 }
-applyCarCustomization();
 
-// ---------- Under glow ----------
-const underGlow = new THREE.PointLight(0x00fff0, 1.5, 12);
-underGlow.position.set(0, 0.3, 0);
+// ---------- Lights ----------
+const underGlow = new THREE.PointLight(0x00fff0, 3, 7);
+underGlow.position.set(0, 0.35, 0.4);
 player.add(underGlow);
-setUnderGlow(underGlow);
+registerNightLight(underGlow, 3, 0);
+
+// raised above the car so it lights the road more than the backs of other cars
+const headLight = new THREE.SpotLight(0xfff0d0, 420, 90, 0.4, 1, 1.5);
+headLight.position.set(0, 7, 2);
+headLight.target.position.set(0, 0, -24);
+player.add(headLight, headLight.target);
+registerNightLight(headLight, 420, 0);
 
 // ---------- GLB model loading ----------
-const loader = new GLTFLoader();
-loader.load('models/toyota_ae86.glb', (gltf) => {
+new GLTFLoader().load('models/toyota_ae86.glb', (gltf) => {
   const model = gltf.scene;
-
   let bodyMesh = null;
-  const glbWheels = [];
   model.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true;
-      if (obj.name === 'Car') bodyMesh = obj;
-      else if (/^Wheel\d$/.test(obj.name)) glbWheels.push(obj);
-    }
+    if (!obj.isMesh) return;
+    obj.castShadow = true;
+    if (obj.name === 'Car') bodyMesh = obj;
+    else if (/^Wheel\d$/.test(obj.name)) obj.visible = false;
   });
   if (!bodyMesh) return;
 
-  const box = new THREE.Box3().setFromObject(bodyMesh);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const targetLength = 4.4;
-  const scale = targetLength / size.z;
-
+  // scale to 4.4 units long, face -Z, centre on the origin, rest on the ground
+  const size = new THREE.Box3().setFromObject(bodyMesh).getSize(new THREE.Vector3());
   const wrapper = new THREE.Group();
   wrapper.add(model);
-  wrapper.scale.setScalar(scale);
+  wrapper.scale.setScalar(4.4 / size.z);
   wrapper.rotation.y = Math.PI;
-
   wrapper.updateMatrixWorld(true);
-  const box2 = new THREE.Box3().setFromObject(wrapper);
-  const center = new THREE.Vector3();
-  box2.getCenter(center);
-  wrapper.position.x -= center.x;
-  wrapper.position.z -= center.z;
-  wrapper.position.y -= box2.min.y;
+  const bounds = new THREE.Box3().setFromObject(wrapper);
+  const center = bounds.getCenter(new THREE.Vector3());
+  wrapper.position.set(-center.x, -bounds.min.y, -center.z);
 
-  if (bodyMesh.material) {
-    playerBodyMat = bodyMesh.material.clone();
-    bodyMesh.material = playerBodyMat;
+  paintMat = bodyMesh.material.clone();
+  paintMat.envMap = envMap;
+  bodyMesh.material = paintMat;
+
+  fallback.visible = false;
+  body.add(wrapper);
+
+  // tail lights light up under braking
+  for (const x of [-0.56, 0.56]) {
+    const light = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.04), tailMat);
+    light.position.set(x, 0.78, 2.1);
+    body.add(light);
+    brakeLights.push(light);
   }
 
-  for (const w of glbWheels) w.visible = false;
-
-  for (const child of [...player.children]) {
-    if (child.isMesh) child.visible = false;
-  }
-  player.add(wrapper);
-  playerModel = wrapper;
-
-  // Re-apply ground alignment
-  wrapper.updateMatrixWorld(true);
-  const box3 = new THREE.Box3().setFromObject(wrapper);
-  wrapper.position.y -= box3.min.y;
-
-  // Procedural wheels on the player group
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
-  const wheelPositions = [
-    [-0.85, 0.32, -1.3, true],
-    [ 0.85, 0.32, -1.3, true],
-    [-0.85, 0.32,  1.3, false],
-    [ 0.85, 0.32,  1.3, false],
-  ];
-  player.userData.wheels = [];
-  player.userData.wheelPivots = [];
-  for (const [x, y, z, steerable] of wheelPositions) {
+  // Procedural wheels on the player group (the body moves over them)
+  const wheelGeo = wheelGeometry(0.33, 0.24);
+  for (const [x, z, steerable] of [[-0.78, -1.3, true], [0.78, -1.3, true], [-0.78, 1.3, false], [0.78, 1.3, false]]) {
     const pivot = new THREE.Group();
-    pivot.position.set(x, y, z);
+    pivot.position.set(x, 0.33, z);
     const w = new THREE.Mesh(wheelGeo, wheelMat);
     w.castShadow = true;
     pivot.add(w);
     player.add(pivot);
-    player.userData.wheels.push(w);
-    if (steerable) player.userData.wheelPivots.push(pivot);
+    wheels.push(w);
+    if (steerable) wheelPivots.push(pivot);
   }
-
   applyCarCustomization();
 }, undefined, (err) => {
   console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
 });
 
-// ---------- Reset player position ----------
+// ---------- Placement ----------
+let yaw = 0, roll = 0, pitch = 0, spin = 0;
+
 export function resetPlayer() {
-  player.position.set(0, 0, 0);
-  player.rotation.set(0, 0, 0);
+  yaw = roll = pitch = spin = 0;
+  placePlayer(0, 0);
+}
+
+// Put the car on the road and apply the cosmetic body motion
+function placePlayer(dt, move) {
+  player.position.set(roadCenterX(0) + state.laneX, 0, 0);
+  player.rotation.y = roadHeading(0) + yaw + spin;
+  body.rotation.set(pitch, 0, roll);
+  // suspension: fine road buzz that grows with speed
+  const t = performance.now() * 0.001;
+  const v = state.speed / state.maxSpeed;
+  body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v - Math.abs(pitch) * 0.4;
+  for (const w of wheels) w.rotation.x -= move * 0.7;
+  const steer = clamp(-state.lateralVel * 0.025 + roadHeading(-12) - roadHeading(0), -0.5, 0.5);
+  for (const p of wheelPivots) p.rotation.y = damp(p.rotation.y, steer, 14, dt);
+  for (const l of brakeLights) l.material = state.braking ? brakeMat : tailMat;
+  fallback.userData.setBrake(state.braking);
+}
+
+// Menu / game-over: the car cruises gently (or sits still after a crash)
+export function updatePlayerIdle(dt, move) {
+  state.braking = state.ended;
+  if (!state.ended) {
+    state.laneX = damp(state.laneX, 0, 4, dt);
+    state.lateralVel = 0;
+    yaw = damp(yaw, 0, 4, dt);
+    spin = damp(spin, 0, 4, dt);
+  }
+  roll = damp(roll, 0, 4, dt);
+  pitch = damp(pitch, 0, 4, dt);
+  placePlayer(dt, move);
+}
+
+// ---------- Crash: the car spins out while the world slows down ----------
+let spinVel = 0;
+export function startSpin(dir) { spinVel = dir * 5.5; }
+
+export function updatePlayerCrash(dt, move) {
+  state.speed = damp(state.speed, 0, 2.2, dt);
+  spinVel = damp(spinVel, 0, 1.6, dt);
+  spin += spinVel * dt;
+  state.laneX = clamp(state.laneX + spinVel * 0.5 * dt, -6, 6);
+  pitch = damp(pitch, 0.05, 6, dt);
+  roll = damp(roll, -spinVel * 0.03, 6, dt);
+  state.braking = true;
+  placePlayer(dt, move);
+}
+
+function holdSteer(codes, dir, held, time, dt) {
+  if (!codes.some(c => keys[c])) {
+    state[held] = false;
+    state[time] = 0;
+    return;
+  }
+  state[time] += dt;
+  if (!state[held] || state[time] > state.laneRepeatDelay) {
+    moveLane(dir);
+    state[held] = true;
+    state[time] = 0;
+  }
 }
 
 // ---------- Per-frame player update ----------
-// Speed control, lane key-repeat, smooth (oil-aware) steering, tilt, wheels.
-// The caller is responsible for nitro state, world scroll, and score.
-export function updatePlayer(dt) {
+// Speed control, lane key-repeat, smooth (oil-aware) steering, body motion.
+export function updatePlayer(dt, move) {
   // --- speed control ---
-  const accelerating = keys['ArrowUp'] || keys['KeyW'];
-  const braking = keys['ArrowDown'] || keys['KeyS'];
+  const prevSpeed = state.speed * state.nitroMul;
+  const accelerating = keys.ArrowUp || keys.KeyW;
+  state.braking = !!(keys.ArrowDown || keys.KeyS);
   if (accelerating) state.speed += state.accel * dt;
-  else if (braking) state.speed -= state.brake * dt;
+  else if (state.braking) state.speed -= state.brake * dt;
   else {
-    // drift toward cruise speed
-    state.speed += Math.sign(state.baseCruise - state.speed) * state.drag * dt;
-    if (Math.abs(state.speed - state.baseCruise) < state.drag * dt) state.speed = state.baseCruise;
+    const rate = state.speed < state.baseCruise ? 16 : state.drag;
+    const diff = state.baseCruise - state.speed;
+    state.speed += clamp(diff, -rate * dt, rate * dt);
   }
-  state.speed = THREE.MathUtils.clamp(state.speed, 15, state.maxSpeed);
+  state.speed = clamp(state.speed, 15, state.maxSpeed);
+  state.nitroMul = damp(state.nitroMul, state.nitroActive ? state.nitroBoost : 1, state.nitroActive ? 5 : 2.5, dt);
 
   // cruise speed slowly rises over time (difficulty)
   state.baseCruise = 45 + Math.min(30, state.elapsed * 0.35);
 
-  // --- steering ---
-  // Holding the key changes lane immediately, then keeps advancing lanes
-  // every laneRepeatDelay seconds.
-  if (keys['ArrowLeft'] || keys['KeyA']) {
-    state._leftHoldTime += dt;
-    if (!state._leftHeld || state._leftHoldTime > state.laneRepeatDelay) {
-      moveLane(-1);
-      state._leftHeld = true;
-      state._leftHoldTime = 0;
-    }
-  } else { state._leftHeld = false; state._leftHoldTime = 0; }
-  if (keys['ArrowRight'] || keys['KeyD']) {
-    state._rightHoldTime += dt;
-    if (!state._rightHeld || state._rightHoldTime > state.laneRepeatDelay) {
-      moveLane(1);
-      state._rightHeld = true;
-      state._rightHoldTime = 0;
-    }
-  } else { state._rightHeld = false; state._rightHoldTime = 0; }
+  // --- steering: press changes lane at once, holding keeps advancing ---
+  holdSteer(['ArrowLeft', 'KeyA'], -1, '_leftHeld', '_leftHoldTime', dt);
+  holdSteer(['ArrowRight', 'KeyD'], 1, '_rightHeld', '_rightHoldTime', dt);
 
-  // oil slick: steering becomes slippery and slow to respond
+  // oil slick: steering becomes slow to respond
   if (state.oilTimer > 0) state.oilTimer -= dt;
   const slippery = state.oilTimer > 0;
 
-  const targetX = roadCenterX(player.position.z) + LANES[state.targetLane];
-  const dx = targetX - player.position.x;
+  // Critically damped spring toward the lane, solved exactly so the motion is
+  // identical at any frame rate. Works in road-relative space, so the car
+  // never lags behind its lane in curves.
+  const omega = slippery ? 5 : 9.5;
+  const target = LANES[state.targetLane];
+  const d = state.laneX - target;
+  const tmp = (state.lateralVel + omega * d) * dt;
+  const decay = Math.exp(-omega * dt);
+  const prevLat = state.lateralVel;
+  state.laneX = target + (d + tmp) * decay;
+  state.lateralVel = (prevLat - omega * tmp) * decay;
 
-  // Smooth steering: critically-damped spring toward the target lane.
-  const stiffness = slippery ? 25 : 90;
-  const damping = 2 * Math.sqrt(stiffness); // critical damping = no overshoot
-  state.lateralVel += (dx * stiffness - state.lateralVel * damping) * dt;
-  player.position.x += state.lateralVel * dt;
-  // snap when very close to avoid endless micro-oscillation
-  if (Math.abs(dx) < 0.01 && Math.abs(state.lateralVel) < 0.05) {
-    player.position.x = targetX;
-    state.lateralVel = 0;
-  }
+  // --- body motion ---
+  const longAccel = dt > 0 ? (state.speed * state.nitroMul - prevSpeed) / dt : 0;
+  state.longAccel = damp(state.longAccel, longAccel, 8, dt);
+  const curve = (roadHeading(-8) - roadHeading(8)) * state.speed * state.nitroMul; // centripetal load
+  const wobble = slippery ? Math.sin(state.elapsed * 22) : 0;
 
-  // car tilt while changing lanes (extra wobble on oil)
-  const wobble = slippery ? Math.sin(state.elapsed * 25) * 0.12 : 0;
-  player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -dx * 0.06 + wobble, 0.2);
-  player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, -state.lateralVel * 0.02, 0.2);
-
-  // wheels: spin around X (axle) and steer the front pivots around Y
-  const move = state.speed * (state.nitroActive ? state.nitroBoost : 1) * dt;
-  const steerAngle = THREE.MathUtils.clamp(-state.lateralVel * 0.02, -0.5, 0.5);
-  for (const w of player.userData.wheels || []) w.rotation.x -= move * 0.6;
-  for (const p of player.userData.wheelPivots || []) p.rotation.y = steerAngle;
+  // nose points into the lane change; body leans to the outside
+  yaw = damp(yaw, -state.lateralVel * 0.018 + wobble * 0.09, 14, dt);
+  roll = damp(roll, clamp(state.lateralVel * 0.006 - curve * 0.03, -0.11, 0.11) + wobble * 0.03, 9, dt);
+  pitch = damp(pitch, clamp(state.longAccel * 0.0011, -0.055, 0.045), 9, dt);
+  placePlayer(dt, move);
 }
