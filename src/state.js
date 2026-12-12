@@ -2,6 +2,8 @@
 //  Game state — single source of truth + persistence helpers
 // ============================================================
 
+import { HEALTH_MAX } from './config.js';
+
 export const state = {
   running: false,
   paused: false,
@@ -24,7 +26,6 @@ export const state = {
   targetLane: 1,
   laneX: 0,
   lateralVel: 0,
-  laneRepeatDelay: 0.18,
 
   score: 0,
   best: Number(localStorage.getItem('nightRacerBest') || 0),
@@ -62,11 +63,9 @@ export const state = {
   // oil slick effect
   oilTimer: 0,
 
-  // internal key-repeat tracking
-  _leftHeld: false,
-  _leftHoldTime: 0,
-  _rightHeld: false,
-  _rightHoldTime: 0,
+  health: HEALTH_MAX,  // the run ends at 0
+  // seconds left of the slowdown after a hit
+  stunTimer: 0,
 };
 
 export function resetState() {
@@ -78,8 +77,7 @@ export function resetState() {
     spawnTimer: 0, collectibleTimer: 0, obstacleTimer: 0,
     nitro: state.nitroMax, nitroActive: false, nitroMul: 1, nitroTouch: 0,
     nearMissCount: 0, carsPassed: 0, distance: 0, topSpeed: 0,
-    combo: 1, comboTimer: 0, bestCombo: 1, oilTimer: 0,
-    _leftHeld: false, _leftHoldTime: 0, _rightHeld: false, _rightHoldTime: 0,
+    combo: 1, comboTimer: 0, bestCombo: 1, oilTimer: 0, stunTimer: 0, health: HEALTH_MAX,
   });
 }
 

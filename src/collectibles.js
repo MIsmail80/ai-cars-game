@@ -1,11 +1,12 @@
 // ============================================================
-//  Collectibles — lightning bolts and coins
+//  Collectibles — lightning bolts, coins, and repairs
 // ============================================================
 
 import * as THREE from 'three';
-import { LANES, SPAWN_Z, COLLECTIBLE_TYPES } from './config.js';
+import { LANES, SPAWN_Z, COLLECTIBLE_TYPES, HEALTH_MAX, REPAIR_CHANCE } from './config.js';
 import { roadCenterX } from './road.js';
 import { scene } from './scene.js';
+import { state } from './state.js';
 import { obstacles } from './obstacles.js';
 
 export const collectibles = [];
@@ -20,6 +21,17 @@ const boltGeo = (() => {
 })();
 const coinGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.14, 24).rotateX(Math.PI / 2);
 const coinRim = new THREE.TorusGeometry(0.62, 0.07, 8, 28);
+// repair: a chunky green plus inside a ring
+const plusGeo = (() => {
+  const a = 0.17, b = 0.5;
+  const s = new THREE.Shape([
+    [-a, b], [a, b], [a, a], [b, a], [b, -a], [a, -a], [a, -b], [-a, -b], [-a, -a], [-b, -a], [-b, a], [-a, a],
+  ].map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 1 })
+    .translate(0, 0, -0.1);
+})();
+const plusRing = new THREE.TorusGeometry(0.85, 0.07, 8, 32);
+const plusMat = new THREE.MeshStandardMaterial({ color: 0x18d070, emissive: 0x0a9c48, emissiveIntensity: 0.5, roughness: 0.3 });
 const boltMat = new THREE.MeshStandardMaterial({ color: 0xffe84a, emissive: 0xffc400, emissiveIntensity: 0.9, roughness: 0.3 });
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffb700, emissive: 0xff9500, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.25 });
 const rimMat = new THREE.MeshStandardMaterial({ color: 0xffd95e, emissive: 0xffc22e, emissiveIntensity: 1.5 });
@@ -27,13 +39,21 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xffd95e, emissive: 0xffc
 function buildCollectible(type) {
   const group = new THREE.Group();
   if (type === 'lightning') group.add(new THREE.Mesh(boltGeo, boltMat));
+  else if (type === 'repair') group.add(new THREE.Mesh(plusGeo, plusMat), new THREE.Mesh(plusRing, plusMat));
   else group.add(new THREE.Mesh(coinGeo, coinMat), new THREE.Mesh(coinRim, rimMat));
   return group;
 }
 
-// Bolts come alone; coins come in a short line
+// Repairs only show up for a damaged car, more often the worse it is
+function pickType() {
+  const missing = 1 - state.health / HEALTH_MAX;
+  if (missing > 0 && Math.random() < THREE.MathUtils.lerp(...REPAIR_CHANCE, missing)) return 'repair';
+  return COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
+}
+
+// Bolts and repairs come alone; coins come in a short line
 export function spawnCollectible() {
-  const type = COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
+  const type = pickType();
   const z = SPAWN_Z - Math.random() * 60;
   const lanes = LANES.map((_, i) => i).filter(l =>
     !obstacles.some(o => o.userData.lane === l && Math.abs(o.position.z - z) < 22));

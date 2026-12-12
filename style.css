@@ -1,12 +1,13 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
+  --accent: #00e5ff; /* follows the chosen car colour (ui.js) */
   --cyan: #00fff0;
   --pink: #ff00c8;
   --ink: #05010f;
   --text: #f1f4ff;
   --muted: #a9b3d6;
-  --glass: rgba(9, 4, 28, 0.66);
+  --glass: rgba(8, 9, 12, 0.84);
   --line: rgba(255, 255, 255, 0.14);
   --edge: max(18px, env(safe-area-inset-bottom));
 }
@@ -42,6 +43,15 @@ html, body {
   transition: opacity 0.25s ease;
 }
 #vignette.boost::after { opacity: 1; }
+#vignette::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 30, 60, 0.5) 100%);
+}
+#vignette.hurt::before { animation: hurt 0.5s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
 
 /* ---------- HUD ---------- */
 #hud, #popups, #banner { pointer-events: none; z-index: 10; }
@@ -77,6 +87,27 @@ html, body {
 .combo-track { width: 96px; height: 4px; margin: 2px auto 0; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 #comboBar { height: 100%; background: #ffd75e; transform-origin: center; }
 
+/* ---------- Health ---------- */
+#health {
+  --hp: #3dff9a;
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+#health.mid { --hp: #ffb84d; }
+#health.low { --hp: #ff4560; }
+#health svg { flex: none; width: 22px; fill: var(--hp); }
+.health-track { flex: 1; height: 12px; padding: 2px; border-radius: 2px; background: rgba(8, 4, 26, 0.65); border: 1px solid var(--line); }
+#healthBar { height: 100%; background: var(--hp); transform-origin: left; transition: transform 0.25s ease-out, background 0.25s; }
+#healthValue { min-width: 30px; font-size: 18px; font-variant-numeric: tabular-nums; }
+#health.low svg { animation: heartbeat 0.7s ease-in-out infinite; }
+@keyframes heartbeat { 50% { transform: scale(1.25); } }
+
 /* ---------- Speed gauge ---------- */
 #gauge { position: absolute; left: 18px; bottom: calc(var(--edge) - 12px); width: 190px; height: 190px; }
 #gauge svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55)); }
@@ -104,7 +135,6 @@ html, body {
 #popups { position: fixed; inset: 0; overflow: hidden; }
 .popup {
   position: absolute;
-  direction: rtl;
   white-space: nowrap;
   font-size: 24px;
   font-weight: 800;
@@ -113,6 +143,8 @@ html, body {
 }
 .popup.near { color: #7dfcff; }
 .popup.bolt { color: #ffe84a; }
+.popup.hurt { direction: ltr; color: #ff5a6e; font-size: 30px; }
+.popup.heal { direction: ltr; color: #3dff9a; font-size: 30px; }
 .popup.coin { color: #ffb84d; font-size: 20px; }
 @keyframes popup {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
@@ -155,8 +187,9 @@ html, body {
   padding: 16px;
   background: rgba(3, 0, 12, 0.55);
 }
-/* menu & results leave the car visible beside the panel (RTL start = right) */
-.overlay.side { justify-content: flex-start; padding-inline-start: 6vw; background: none; }
+/* results leave the car visible beside the panel: always on the right, in any language */
+.overlay.side { justify-content: flex-start; padding-right: 6vw; background: none; }
+[dir="ltr"] .overlay.side { justify-content: flex-end; }
 
 .panel {
   width: min(420px, 100%);
@@ -166,67 +199,74 @@ html, body {
   touch-action: pan-y;
   text-align: center;
   padding: 28px 30px;
-  border-radius: 20px;
+  border-radius: 3px;
   background: var(--glass);
   border: 1px solid var(--line);
   backdrop-filter: blur(14px);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
 }
 
-.title {
-  font-size: 46px;
-  font-weight: 900;
-  font-style: italic;
-  line-height: 1.1;
-  background: linear-gradient(180deg, #fff 12%, var(--cyan) 48%, var(--pink) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 .heading { font-size: 34px; margin-bottom: 20px; }
 .subtitle { color: var(--muted); font-size: 15px; margin: 6px 0 20px; }
-.subtitle b, .credits b { color: var(--text); }
+.credits b { color: var(--text); }
 
 /* ---------- Buttons ---------- */
 button { font-family: inherit; color: var(--text); cursor: pointer; border: none; transition: transform 0.12s, background 0.15s, border-color 0.15s; }
 button:active { transform: scale(0.96); }
-button:focus-visible, summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+/* white slanted bar with an accent edge and an arrow cell */
 .primary {
+  position: relative;
+  isolation: isolate;
+  direction: ltr;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 15px;
-  border-radius: 14px;
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--ink);
-  background: linear-gradient(90deg, var(--cyan), #ff5fdc);
+  height: 64px;
+  padding: 0 64px 0 22px;
+  font-size: 23px;
+  font-weight: 900;
+  color: #0b0c0e;
+  background: none;
 }
-.primary:hover { transform: translateY(-2px); }
+.primary span { flex: 1; text-align: center; }
+.primary::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px;
+  z-index: -1;
+  transform: skewX(-18deg);
+  background: linear-gradient(90deg, var(--accent) 5px, transparent 5px 11px, #f4f5f6 11px calc(100% - 56px), #0b0c0e calc(100% - 56px) calc(100% - 54px), #f4f5f6 calc(100% - 54px));
+  transition: filter 0.15s;
+}
+.primary::after { content: "→"; position: absolute; right: 24px; font-size: 24px; transition: transform 0.15s; }
+.primary:hover::before { filter: brightness(0.88); }
+.primary:hover::after { transform: translateX(4px); }
 
 .chip {
   flex: 1;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 2px;
   font-size: 14px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--line);
 }
 .chip:hover { background: rgba(255, 255, 255, 0.14); }
-.chip.active { background: rgba(0, 255, 240, 0.17); border-color: var(--cyan); }
+.chip.active { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
 
 .group { margin-top: 18px; }
 .group-title { font-size: 14px; color: var(--muted); margin-bottom: 8px; text-align: start; }
 .row { display: flex; gap: 8px; }
 
-.color-picker { display: flex; justify-content: space-between; }
-.color-swatch { width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 3px solid rgba(9, 4, 28, 0.9); box-shadow: 0 0 0 1px var(--line); }
-.color-swatch:hover { transform: scale(1.1); }
+.color-picker { display: flex; gap: 8px; }
+.color-swatch { width: 26px; height: 26px; border-radius: 50%; background: var(--c); border: 4px solid #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.color-swatch:hover { transform: scale(1.12); }
 .color-swatch.selected { box-shadow: 0 0 0 2px #fff; }
 
-.help { margin-top: 18px; text-align: start; font-size: 14px; color: #d5dcf5; }
-.help summary { cursor: pointer; color: var(--muted); }
-.help ul { list-style: none; margin-top: 10px; line-height: 2.1; }
+.help { text-align: start; font-size: 14px; color: #d5dcf5; }
+.help ul { list-style: none; line-height: 2; }
 kbd {
   display: inline-block;
   min-width: 24px;
@@ -242,19 +282,62 @@ kbd {
 .credits { margin-top: 16px; font-size: 12px; color: var(--muted); }
 .credits a { color: inherit; }
 
-.round-btn {
+/* chamfered square button: the outer shape is the border, ::before the fill */
+.cut, .cut::before { clip-path: polygon(var(--c1) 0, 100% 0, 100% calc(100% - var(--c1)), calc(100% - var(--c1)) 100%, 0 100%, 0 var(--c1)); }
+.cut { --c1: 10px; isolation: isolate; background: rgba(255, 255, 255, 0.34); }
+.cut::before { content: ""; position: absolute; inset: 1px; z-index: -1; background: #0d0f12; transition: background 0.15s; }
+.cut:hover, .cut:focus-visible { background: var(--accent); }
+.cut:hover::before { background: color-mix(in srgb, var(--accent) 18%, #0d0f12); }
+.cut:focus-visible::before { inset: 3px; }
+.cut:disabled { opacity: 0.35; cursor: default; background: rgba(255, 255, 255, 0.34); transform: none; }
+.cut:disabled::before { background: #0d0f12; }
+
+.icon-btn { position: relative; flex: none; width: 46px; height: 46px; }
+.icon-btn svg { display: block; width: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+
+#muteBtn, #pauseBtn, #settingsBtn { position: fixed; top: max(14px, env(safe-area-inset-top)); z-index: 30; }
+#muteBtn { right: 16px; }
+#pauseBtn, #settingsBtn { right: 72px; }
+#muteBtn .off, #muteBtn.muted .on { display: none; }
+#muteBtn.muted .off { display: inline; }
+
+/* ---------- Car select ---------- */
+#overlay {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
-  z-index: 30;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  font-size: 18px;
-  background: var(--glass);
-  border: 1px solid var(--line);
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end; /* the controls sit on the left, the car on the right, in any language */
+  padding: 26px 3.2vw max(16px, env(safe-area-inset-bottom));
 }
-#muteBtn { left: 16px; }
-#pauseBtn { right: 16px; }
+[dir="ltr"] #overlay { align-items: flex-start; }
+.logo { font-family: "Segoe UI Black", "Arial Black", "Segoe UI", sans-serif; font-style: italic; line-height: 0.9; text-align: center; }
+.logo b { display: block; font-size: 50px; font-weight: 900; letter-spacing: 0.02em; color: #000; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; }
+.logo span { display: block; margin-top: 8px; font-size: 15px; letter-spacing: 0.3em; }
+.garage-title { margin-top: 26px; font-size: 32px; font-weight: 900; }
+
+.garage-controls { width: min(40vw, 620px); margin: auto 0; padding-top: 4vh; }
+.car-select { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.car-select .icon-btn { width: 62px; height: 62px; }
+.car-select .icon-btn svg { width: 28px; stroke-width: 2.6; }
+.car-info { min-width: 0; text-align: center; font-style: italic; }
+#carBrand { font-family: "Segoe UI Black", "Arial Black", sans-serif; font-size: clamp(34px, 4.2vw, 64px); font-weight: 900; line-height: 1.05; color: var(--accent); }
+#carName { margin-top: 10px; font-size: clamp(16px, 1.7vw, 26px); font-weight: 800; }
+#carCount { margin-top: 6px; font-size: 14px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+#carPaint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; margin: 5vh 0 4.5vh; }
+#carPaint .chip { flex: none; padding: 6px 14px; }
+#overlay .primary { height: clamp(58px, 10vh, 92px); font-size: clamp(22px, 2vw, 32px); }
+.garage-best { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
+.garage-best b { color: var(--text); }
+#overlay .credits { margin: 0; }
+
+#settings { position: absolute; top: 72px; right: 16px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 90px); padding: 22px; }
+
+#fade { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
+#fade.run { animation: fade 0.9s ease-out; }
+@keyframes fade { from { opacity: 1; } to { opacity: 0; } }
 
 /* touch-only: hold to boost */
 #nitroBtn {
@@ -285,9 +368,17 @@ kbd {
 
 /* ---------- Small / portrait screens ---------- */
 @media (max-aspect-ratio: 1/1) {
-  .overlay.side { align-items: flex-end; justify-content: center; padding: 12px; }
+  .overlay.side, [dir="ltr"] .overlay.side { align-items: flex-end; justify-content: center; padding: 12px; }
   .overlay.side .panel { max-height: 66%; }
+  #overlay { padding: 16px 16px max(12px, env(safe-area-inset-bottom)); }
+  .logo b { font-size: 36px; }
+  .logo span { font-size: 12px; margin-top: 5px; }
+  .garage-title { margin-top: 14px; font-size: 24px; }
+  .garage-controls { width: 100%; margin: auto 0 10px; }
+  #carPaint { margin: 20px 0; }
   #gauge { width: 140px; height: 140px; left: 10px; }
+  #health { left: 12px; width: 104px; gap: 6px; }
+  #healthValue { display: none; }
   #speed { font-size: 36px; }
   .nitro-label { bottom: 14px; }
   #score { font-size: 44px; }
@@ -297,12 +388,20 @@ kbd {
 }
 @media (max-width: 480px) {
   .panel { padding: 20px 18px; }
-  .title { font-size: 38px; }
-  .color-swatch { width: 32px; height: 32px; }
 }
 @media (max-height: 560px) {
+  #overlay { padding-top: 12px; }
+  .logo b { font-size: 30px; }
+  .logo span { font-size: 10px; margin-top: 3px; }
+  .garage-title { margin-top: 8px; font-size: 20px; }
+  .garage-controls { padding-top: 0; }
+  #carBrand { font-size: 30px; }
+  #carName { margin-top: 2px; font-size: 15px; }
+  #carCount { margin-top: 0; }
+  #carPaint { margin: 10px 0; gap: 8px 14px; }
+  #overlay .primary { height: 48px; }
+  .garage-best { margin-top: 6px; }
   .panel { padding: 16px 22px; }
-  .title { font-size: 32px; }
   .subtitle { margin-bottom: 12px; }
   .group { margin-top: 12px; }
   #gauge { width: 130px; height: 130px; }

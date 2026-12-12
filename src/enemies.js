@@ -3,7 +3,7 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES } from './config.js';
+import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES, PLAYER_BOX } from './config.js';
 import { buildCar } from './car.js';
 import { roadCenterX, roadHeading } from './road.js';
 import { scene } from './scene.js';
@@ -67,9 +67,10 @@ export function spawnEnemy() {
   Object.assign(u, {
     lane, fromLane: lane, laneX: LANES[lane],
     cruise: type.speed[0] + Math.random() * (type.speed[1] - type.speed[0]),
-    halfW: type.halfW, halfL: type.halfL,
+    mass: type.mass, halfW: type.halfW, halfL: type.halfL,
     phase: 'keep', timer: 1 + Math.random() * 5,
     passed: false, danger: -1, hit: 0,
+    bumped: false, shove: 0, prevDx: Infinity,
   });
   u.speed = u.cruise;
   e.rotation.set(0, 0, 0);
@@ -148,6 +149,11 @@ export function updateEnemies(move, dt) {
       u.hit = damp(u.hit, 0.0001, 1.5, dt);
     } else {
       updateLaneChange(e, dt);
+      // swiped by the player: pushed aside, then settles back into its lane
+      if (u.phase !== 'change') {
+        u.shove = damp(u.shove, 0, 5, dt);
+        u.laneX = damp(u.laneX + u.shove * dt, LANES[u.phase === 'signal' ? u.fromLane : u.lane], 3, dt);
+      }
 
       // keep a safe gap to whatever is ahead in the same lane
       let target = u.cruise + wallAdjust(e, list);
@@ -155,6 +161,11 @@ export function updateEnemies(move, dt) {
         if (s.car === e || !s.car || (s.lane !== u.lane && s.lane !== u.fromLane)) continue;
         const gap = e.position.z - s.z - u.halfL - s.car.userData.halfL;
         if (gap > -2 && gap < 13) target = Math.min(target, s.car.userData.speed - (gap < 6 ? 6 : 0));
+      }
+      // traffic behind brakes for the player, so a slowdown isn't punished twice
+      if (e.position.z > 0 && Math.abs(u.laneX - state.laneX) < 2.2) {
+        const gap = e.position.z - u.halfL - PLAYER_BOX.halfL;
+        if (gap > -1 && gap < 13) target = Math.min(target, state.speed * state.nitroMul - (gap < 6 ? 6 : 0));
       }
       target = Math.max(8, target);
       u.setBrake(target < u.speed - 1.5);

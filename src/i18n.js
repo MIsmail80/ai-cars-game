@@ -1,0 +1,107 @@
+// ============================================================
+//  i18n — UI languages
+//  To add a language: add one entry to LANGS with the same keys.
+//  Static texts in index.html are tagged with data-i18n (text),
+//  data-i18n-html (trusted markup) or data-i18n-title (tooltip + aria-label).
+// ============================================================
+
+const LANGS = {
+  ar: {
+    label: 'العربية',
+    dir: 'rtl',
+    text: {
+      level: 'المستوى', best: 'الأفضل', unit: 'كم/س', nitro: 'نيترو', health: 'صحة السيارة',
+      mute: 'كتم الصوت (M)', pause: 'إيقاف مؤقت (P)',
+      chooseCar: 'اختر سيارتك', prevCar: 'السيارة السابقة', nextCar: 'السيارة التالية',
+      cyan: 'سماوي', red: 'أحمر', orange: 'برتقالي', purple: 'بنفسجي',
+      green: 'أخضر', pink: 'وردي', yellow: 'أصفر', white: 'أبيض',
+      glossy: 'طلاء لامع', matte: 'طلاء مطفي',
+      start: 'ابدأ السباق', bestScore: 'أفضل نتيجة', longestRun: 'أطول جولة',
+      modelBy: 'الموديل بواسطة',
+      settings: 'الإعدادات', language: 'اللغة', timeOfDay: 'وقت الجولة',
+      night: 'ليل', day: 'نهار', cycle: 'دورة',
+      graphics: 'الرسوم', highQuality: 'جودة عالية', lowQuality: 'جودة منخفضة',
+      howToPlay: 'طريقة اللعب',
+      helpSteer: '<kbd>→</kbd> <kbd>←</kbd> ضغطة = حارة واحدة، ضغطة مطوّلة = لآخر الطريق',
+      helpSpeed: '<kbd>↑</kbd> <kbd>↓</kbd> تسريع وفرامل &nbsp; <kbd>Space</kbd> نيترو',
+      helpKeys: '<kbd>P</kbd> إيقاف &nbsp; <kbd>M</kbd> صوت',
+      helpTouch: 'على الموبايل: المس يمين أو شمال الشاشة، وزر 🔥 للنيترو',
+      helpCombo: 'الصواعق والمرور القريب يرفعوا المضاعف لحد ×5',
+      helpHealth: 'كل خبطة تعطلك وتنقص صحة السيارة على قد قوتها، ولو خلصت تنتهي الجولة',
+      helpRepair: 'علامة + الخضراء تصلّح السيارة، والزيت يخليك تنزلق',
+      runOver: 'انتهت الجولة', newBest: '🏆 رقم قياسي جديد!',
+      time: 'الوقت', distance: 'المسافة (م)', topSpeed: 'أعلى سرعة',
+      carsPassed: 'سيارات متجاوزة', nearMisses: 'مرور قريب', bestCombo: 'أعلى مضاعف',
+      playAgain: 'العب مرة أخرى', changeCar: 'تغيير السيارة',
+      paused: 'إيقاف مؤقت', resume: 'استكمال اللعب',
+      pauseHint: 'أو اضغط <kbd>P</kbd> / <kbd>Esc</kbd>',
+      go: 'انطلق!', levelUp: 'المستوى {n}', nearMiss: 'مرور قريب! +{n}',
+    },
+  },
+  en: {
+    label: 'English',
+    dir: 'ltr',
+    text: {
+      level: 'Level', best: 'Best', unit: 'km/h', nitro: 'Nitro', health: 'Car health',
+      mute: 'Mute (M)', pause: 'Pause (P)',
+      chooseCar: 'Choose your car', prevCar: 'Previous car', nextCar: 'Next car',
+      cyan: 'Cyan', red: 'Red', orange: 'Orange', purple: 'Purple',
+      green: 'Green', pink: 'Pink', yellow: 'Yellow', white: 'White',
+      glossy: 'Glossy paint', matte: 'Matte paint',
+      start: 'Start race', bestScore: 'Best score', longestRun: 'Longest run',
+      modelBy: 'Model by',
+      settings: 'Settings', language: 'Language', timeOfDay: 'Time of day',
+      night: 'Night', day: 'Day', cycle: 'Cycle',
+      graphics: 'Graphics', highQuality: 'High quality', lowQuality: 'Low quality',
+      howToPlay: 'How to play',
+      helpSteer: '<kbd>←</kbd> <kbd>→</kbd> Tap = one lane, hold = all the way across',
+      helpSpeed: '<kbd>↑</kbd> <kbd>↓</kbd> Accelerate and brake &nbsp; <kbd>Space</kbd> Nitro',
+      helpKeys: '<kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Sound',
+      helpTouch: 'On mobile: touch the left or right side, 🔥 for nitro',
+      helpCombo: 'Lightning and near misses raise the multiplier up to ×5',
+      helpHealth: 'Every hit slows you down and costs health, harder hits cost more. At zero the run ends',
+      helpRepair: 'The green + repairs your car, oil makes you slide',
+      runOver: 'Run over', newBest: '🏆 New record!',
+      time: 'Time', distance: 'Distance (m)', topSpeed: 'Top speed',
+      carsPassed: 'Cars passed', nearMisses: 'Near misses', bestCombo: 'Best combo',
+      playAgain: 'Play again', changeCar: 'Change car',
+      paused: 'Paused', resume: 'Resume',
+      pauseHint: 'or press <kbd>P</kbd> / <kbd>Esc</kbd>',
+      go: 'GO!', levelUp: 'Level {n}', nearMiss: 'Near miss! +{n}',
+    },
+  },
+};
+
+const DEFAULT_LANG = 'ar';
+const STORAGE_KEY = 'nightRacerLang';
+
+const saved = localStorage.getItem(STORAGE_KEY);
+let lang = Object.hasOwn(LANGS, saved ?? '') ? saved : DEFAULT_LANG;
+
+export const languages = Object.entries(LANGS).map(([id, { label, dir }]) => ({ id, label, dir }));
+export const getLang = () => lang;
+
+// t('levelUp', { n: 3 }) → "Level 3"
+export function t(key, params = {}) {
+  const text = LANGS[lang].text[key] ?? LANGS[DEFAULT_LANG].text[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (_, name) => params[name]);
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = LANGS[lang].dir;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    el.title = t(el.dataset.i18nTitle);
+    el.setAttribute('aria-label', el.title);
+  }
+}
+
+export function setLang(id) {
+  lang = id;
+  localStorage.setItem(STORAGE_KEY, id);
+  applyLang();
+}
+
+applyLang();

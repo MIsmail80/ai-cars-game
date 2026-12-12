@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { scene } from './scene.js';
 import { player, body } from './player.js';
 import { state } from './state.js';
+import { HEALTH_MAX } from './config.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -112,6 +113,11 @@ export function crashBurst(x, y, z) {
   burst(smoke, 22, x, y, z, 0x6a6a78, 1, { speed: [2, 9], up: [1, 6], size: [0.6, 1.4], life: [0.5, 1.2], grow: 2.2, drag: 1.5, forward: -state.speed, alpha: 0.16 });
 }
 
+// Sparks where two cars touch
+export function scrapeBurst(x, y, z) {
+  burst(glow, 46, x, y, z, 0xffc46b, 3, { speed: [2, 10], up: [1, 6], size: [0.05, 0.16], life: [0.25, 0.7], gravity: 16, forward: -state.speed * 0.5 });
+}
+
 export function collectBurst(x, y, z, hex) {
   burst(glow, 18, x, y, z, hex, 1.3, { speed: [4, 9], up: [1, 8], size: [0.07, 0.2], life: [0.3, 0.65], gravity: 8, forward: -state.speed * 0.8 });
 }
@@ -177,6 +183,13 @@ function emitContinuous(speed) {
         r: 0.5, g: 1.2, b: 3, size: rand(0.12, 0.3), life: rand(0.05, 0.14), alpha: 0.7,
       });
     }
+  }
+  // a badly damaged car trails smoke from the bonnet
+  if (state.health <= HEALTH_MAX * 0.3 && Math.random() < 0.4) {
+    smoke.emit({
+      x: px + rand(-0.4, 0.4), y: 0.95, z: -1.3, vx: rand(-0.5, 0.5), vy: rand(1.2, 2.4), vz: -speed * 0.75,
+      r: 0.2, g: 0.2, b: 0.23, size: rand(0.4, 0.7), grow: 1.6, life: rand(0.4, 0.8), alpha: 0.3,
+    });
   }
   const skidding = state.braking && state.speed > 24;
   if (!skidding && state.oilTimer <= 0 && !(state.crashing && state.speed > 6)) return;

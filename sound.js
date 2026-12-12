@@ -265,6 +265,19 @@ export const Sound = {
     this.blip(80, 0.7, 'square', 0.3, 30);
   },
 
+  // force: 0.5 (light touch) to 2 (heavy hit)
+  bump(force = 1) {
+    // short metal scrape + thud
+    this.noise(0.2 + force * 0.12, Math.min(0.5, 0.25 * force), 3200 - force * 1000);
+    this.blip(170 - force * 35, 0.16 + force * 0.1, 'sawtooth', Math.min(0.4, 0.2 * force), 45);
+  },
+
+  repair() {
+    [440, 554, 659, 880].forEach((f, i) => {
+      setTimeout(() => this.blip(f, 0.14, 'triangle', 0.28), i * 60);
+    });
+  },
+
   startGame() {
     // little ascending arpeggio
     const notes = [262, 330, 392, 523];

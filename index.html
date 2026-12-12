@@ -24,16 +24,22 @@
     <div class="hud-top">
       <div id="score">0</div>
       <div class="hud-meta">
-        <span>المستوى <b id="level">1</b></span>
+        <span><span data-i18n="level">المستوى</span> <b id="level">1</b></span>
         <span class="dot"></span>
         <span><b id="timer">00:00</b></span>
         <span class="dot"></span>
-        <span>الأفضل <b data-best>0</b></span>
+        <span><span data-i18n="best">الأفضل</span> <b data-best>0</b></span>
       </div>
       <div id="combo" dir="ltr">
         <span id="comboMul">×2</span>
         <div class="combo-track"><div id="comboBar"></div></div>
       </div>
+    </div>
+
+    <div id="health" role="img" data-i18n-title="health" dir="ltr">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.6 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.5 1.8c0 3.6-2.5 7.2-9.5 12.1z" /></svg>
+      <div class="health-track"><div id="healthBar"></div></div>
+      <b id="healthValue">100</b>
     </div>
 
     <div id="gauge">
@@ -51,97 +57,127 @@
       </svg>
       <div class="gauge-text">
         <span id="speed">0</span>
-        <span class="unit">كم/س</span>
-        <span class="nitro-label">نيترو</span>
+        <span class="unit" data-i18n="unit">كم/س</span>
+        <span class="nitro-label" data-i18n="nitro">نيترو</span>
       </div>
     </div>
   </div>
   <div id="popups"></div>
   <div id="banner"></div>
 
-  <button id="muteBtn" class="round-btn" title="كتم الصوت (M)">🔊</button>
-  <button id="pauseBtn" class="round-btn hidden" title="إيقاف مؤقت (P)">⏸️</button>
-  <button id="nitroBtn" class="hidden" title="نيترو">🔥</button>
+  <div id="fade"></div>
 
-  <!-- ========== Main menu ========== -->
-  <div id="overlay" class="overlay side">
-    <div class="panel">
-      <h1 class="title" dir="ltr">NIGHT RACER</h1>
-      <p class="subtitle">أفضل نتيجة <b data-best>0</b> &nbsp;·&nbsp; أطول جولة <b data-best-time>--:--</b></p>
+  <button id="muteBtn" class="icon-btn cut" data-i18n-title="mute">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" /><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" /></svg>
+  </button>
+  <button id="pauseBtn" class="icon-btn cut hidden" data-i18n-title="pause">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
+  </button>
+  <button id="nitroBtn" class="hidden" data-i18n-title="nitro">🔥</button>
 
-      <button id="startBtn" class="primary">ابدأ السباق</button>
+  <!-- ========== Main menu: car select ========== -->
+  <div id="overlay">
+    <div class="logo" dir="ltr"><b>NIGHT</b><span>RACER</span></div>
+    <h1 class="garage-title" data-i18n="chooseCar">اختر سيارتك</h1>
 
-      <div class="group">
-        <p class="group-title">لون السيارة</p>
+    <div class="garage-controls">
+      <div class="car-select" dir="ltr">
+        <button id="prevCar" class="icon-btn cut" data-i18n-title="prevCar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+        </button>
+        <div class="car-info" aria-live="polite">
+          <div id="carBrand"></div>
+          <div id="carName"></div>
+          <div id="carCount"></div>
+        </div>
+        <button id="nextCar" class="icon-btn cut" data-i18n-title="nextCar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+
+      <div id="carPaint">
         <div class="color-picker">
-          <button class="color-swatch" data-idx="0" style="--c:#00e5ff" title="سماوي"></button>
-          <button class="color-swatch" data-idx="1" style="--c:#ff3355" title="أحمر"></button>
-          <button class="color-swatch" data-idx="2" style="--c:#ffaa00" title="برتقالي"></button>
-          <button class="color-swatch" data-idx="3" style="--c:#9d4dff" title="بنفسجي"></button>
-          <button class="color-swatch" data-idx="4" style="--c:#33ff88" title="أخضر"></button>
-          <button class="color-swatch" data-idx="5" style="--c:#ff66cc" title="وردي"></button>
-          <button class="color-swatch" data-idx="6" style="--c:#ffee00" title="أصفر"></button>
-          <button class="color-swatch" data-idx="7" style="--c:#ffffff" title="أبيض"></button>
+          <button class="color-swatch" data-idx="0" style="--c:#00e5ff" data-i18n-title="cyan"></button>
+          <button class="color-swatch" data-idx="1" style="--c:#ff3355" data-i18n-title="red"></button>
+          <button class="color-swatch" data-idx="2" style="--c:#ffaa00" data-i18n-title="orange"></button>
+          <button class="color-swatch" data-idx="3" style="--c:#9d4dff" data-i18n-title="purple"></button>
+          <button class="color-swatch" data-idx="4" style="--c:#33ff88" data-i18n-title="green"></button>
+          <button class="color-swatch" data-idx="5" style="--c:#ff66cc" data-i18n-title="pink"></button>
+          <button class="color-swatch" data-idx="6" style="--c:#ffee00" data-i18n-title="yellow"></button>
+          <button class="color-swatch" data-idx="7" style="--c:#ffffff" data-i18n-title="white"></button>
         </div>
-      </div>
-
-      <div class="group">
-        <p class="group-title">وقت الجولة</p>
-        <div class="row">
-          <button class="chip" data-mode="night">🌙 ليل</button>
-          <button class="chip" data-mode="day">☀️ نهار</button>
-          <button class="chip" data-mode="cycle">🌗 دورة</button>
-        </div>
-      </div>
-
-      <div class="group row">
         <button id="glossToggle" class="chip"></button>
-        <button id="qualityToggle" class="chip"></button>
       </div>
 
-      <details class="help">
-        <summary>طريقة اللعب</summary>
+      <button id="startBtn" class="primary"><span data-i18n="start">ابدأ السباق</span></button>
+      <p class="garage-best"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> &nbsp;·&nbsp; <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
+    </div>
+    <p id="carCredit" class="credits"></p>
+
+    <button id="settingsBtn" class="icon-btn cut" data-i18n-title="settings" aria-expanded="false" aria-controls="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9" /><circle cx="16" cy="8" r="2.6" /><circle cx="8" cy="16" r="2.6" /></svg>
+    </button>
+    <div id="settings" class="panel hidden">
+      <p class="group-title" data-i18n="language">اللغة</p>
+      <div id="langPicker" class="row"></div>
+      <div class="group">
+        <p class="group-title" data-i18n="timeOfDay">وقت الجولة</p>
+        <div class="row">
+          <button class="chip" data-mode="night" data-i18n="night">ليل</button>
+          <button class="chip" data-mode="day" data-i18n="day">نهار</button>
+          <button class="chip" data-mode="cycle" data-i18n="cycle">دورة</button>
+        </div>
+      </div>
+      <div class="group">
+        <p class="group-title" data-i18n="graphics">الرسوم</p>
+        <div class="row"><button id="qualityToggle" class="chip"></button></div>
+      </div>
+      <div class="group help">
+        <p class="group-title" data-i18n="howToPlay">طريقة اللعب</p>
         <ul>
-          <li><kbd>→</kbd> <kbd>←</kbd> تغيير الحارة &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> تسريع وفرامل</li>
-          <li><kbd>Space</kbd> نيترو &nbsp; <kbd>P</kbd> إيقاف &nbsp; <kbd>M</kbd> صوت</li>
-          <li>📱 المس يمين أو شمال الشاشة، وزر 🔥 للنيترو</li>
-          <li>⚡ الصواعق والمرور القريب يرفعوا المضاعف لحد ×5</li>
-          <li>🚧 المخاريط تنهي الجولة، والزيت يخليك تنزلق</li>
+          <li data-i18n-html="helpSteer"></li>
+          <li data-i18n-html="helpSpeed"></li>
+          <li data-i18n-html="helpKeys"></li>
+          <li data-i18n-html="helpTouch"></li>
+          <li data-i18n-html="helpCombo"></li>
+          <li data-i18n-html="helpHealth"></li>
+          <li data-i18n-html="helpRepair"></li>
         </ul>
-      </details>
-      <p class="credits">السيارة: Toyota AE86 بواسطة <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> (CC-BY 3.0)</p>
+      </div>
     </div>
   </div>
 
   <!-- ========== Results ========== -->
   <div id="gameover" class="overlay side hidden">
     <div class="panel">
-      <p class="subtitle">انتهت الجولة</p>
+      <p class="subtitle" data-i18n="runOver">انتهت الجولة</p>
       <div id="finalScore">0</div>
-      <p id="newBest" class="newbest hidden">🏆 رقم قياسي جديد!</p>
+      <p id="newBest" class="newbest hidden" data-i18n="newBest">🏆 رقم قياسي جديد!</p>
       <div class="stats">
-        <div><b id="statTime">00:00</b><span>الوقت</span></div>
-        <div><b id="statDistance">0</b><span>المسافة (م)</span></div>
-        <div><b id="statTopSpeed">0</b><span>أعلى سرعة</span></div>
-        <div><b id="statCars">0</b><span>سيارات متجاوزة</span></div>
-        <div><b id="statNear">0</b><span>مرور قريب</span></div>
-        <div><b id="statCombo" dir="ltr">×1</b><span>أعلى مضاعف</span></div>
+        <div><b id="statTime">00:00</b><span data-i18n="time">الوقت</span></div>
+        <div><b id="statDistance">0</b><span data-i18n="distance">المسافة (م)</span></div>
+        <div><b id="statTopSpeed">0</b><span data-i18n="topSpeed">أعلى سرعة</span></div>
+        <div><b id="statCars">0</b><span data-i18n="carsPassed">سيارات متجاوزة</span></div>
+        <div><b id="statNear">0</b><span data-i18n="nearMisses">مرور قريب</span></div>
+        <div><b id="statCombo" dir="ltr">×1</b><span data-i18n="bestCombo">أعلى مضاعف</span></div>
       </div>
-      <button id="restartBtn" class="primary">العب مرة أخرى</button>
-      <button id="menuBtn" class="chip">القائمة الرئيسية</button>
-      <p class="credits">أفضل نتيجة <b data-best>0</b> · أطول جولة <b data-best-time>--:--</b></p>
+      <button id="restartBtn" class="primary"><span data-i18n="playAgain">العب مرة أخرى</span></button>
+      <button id="menuBtn" class="chip" data-i18n="changeCar">تغيير السيارة</button>
+      <p class="credits"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> · <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
     </div>
   </div>
 
   <!-- ========== Pause ========== -->
   <div id="pauseOverlay" class="overlay hidden">
     <div class="panel">
-      <h1 class="heading">إيقاف مؤقت</h1>
-      <button id="resumeBtn" class="primary">استكمال اللعب</button>
-      <p class="credits">أو اضغط <kbd>P</kbd> / <kbd>Esc</kbd></p>
+      <h1 class="heading" data-i18n="paused">إيقاف مؤقت</h1>
+      <button id="resumeBtn" class="primary"><span data-i18n="resume">استكمال اللعب</span></button>
+      <p class="credits" data-i18n-html="pauseHint">أو اضغط <kbd>P</kbd> / <kbd>Esc</kbd></p>
     </div>
   </div>
 
+  <!-- on its own first: texts appear in the saved language before three.js loads -->
+  <script type="module" src="src/i18n.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

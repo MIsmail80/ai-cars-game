@@ -3,32 +3,115 @@
 //  All tests run in road-relative space (laneX), so curves don't skew them.
 // ============================================================
 
-import { PLAYER_BOX, COMBO_MAX, COMBO_WINDOW } from './config.js';
+import * as THREE from 'three';
+import {
+  HITS, GLANCE_WIDTH, HEALTH_MAX, REPAIR_AMOUNT, LANES, PLAYER_BOX, COMBO_MAX, COMBO_WINDOW,
+} from './config.js';
 import { state } from './state.js';
-import { player } from './player.js';
+import { player, bumpPlayer } from './player.js';
 import { enemies } from './enemies.js';
 import { obstacles, knockCone } from './obstacles.js';
 import { collectibles, removeCollectible } from './collectibles.js';
-import { collectBurst } from './effects.js';
-import { popup, showCombo } from './hud.js';
+import { cancelSteer } from './input.js';
+import { collectBurst, scrapeBurst } from './effects.js';
+import { popup, showCombo, flashDamage } from './hud.js';
+import { t } from './i18n.js';
 import { Sound } from '../sound.js';
 
 const dxTo = o => Math.abs(o.userData.laneX - state.laneX);
 
-// Returns the object that was hit, or null
+const { clamp } = THREE.MathUtils;
+const playerSpeed = () => state.speed * state.nitroMul;
+
+// Hits cost health, speed, and steering. Returns the object whose hit emptied
+// the health bar (ends the run), or null.
 export function checkCollisions() {
   for (const e of enemies) {
     const u = e.userData;
-    if (dxTo(e) < PLAYER_BOX.halfW + u.halfW - 0.1 && Math.abs(e.position.z) < PLAYER_BOX.halfL + u.halfL - 0.3) return e;
+    const width = PLAYER_BOX.halfW + u.halfW - 0.1;
+    const length = PLAYER_BOX.halfL + u.halfL - 0.3;
+    const dx = dxTo(e);
+    const wasBeside = u.prevDx >= width - 0.01; // came together sideways
+    u.prevDx = dx;
+    if (dx >= width || Math.abs(e.position.z) >= length) continue;
+
+    if (wasBeside || width - dx < GLANCE_WIDTH) sideSwipe(e, width);
+    else if (e.position.z < 0) rearEnd(e, length);
+    else { // tapped from behind by a car that couldn't brake in time
+      e.position.z = length;
+      u.speed = Math.min(u.speed, playerSpeed());
+    }
+    if (state.health <= 0) return e;
   }
   for (const o of obstacles) {
     if (o.userData.obstacleType !== 'cone' || o.userData.knock) continue;
     if (dxTo(o) < 1.8 && Math.abs(o.position.z) < 2.2) {
       knockCone(o, state.speed * 1.2);
-      return o;
+      takeHit('cone', playerSpeed(), 1, sideOf(o));
+      if (state.health <= 0) return o;
     }
   }
   return null;
+}
+
+// Which side of `o` the player is on (random when dead centre)
+const sideOf = o => Math.sign(state.laneX - o.userData.laneX) || (Math.random() < 0.5 ? -1 : 1);
+
+// Returns false while still stunned: that is the same accident, not charged twice
+function takeHit(kind, impact, mass, side) {
+  if (state.stunTimer > 0) return false;
+  const hit = HITS[kind];
+  const force = clamp((impact / hit.ref) * mass, 0.5, 2);
+  const damage = Math.round(hit.damage * force);
+  bumpPlayer(hit, force, side);
+  state.health = Math.max(0, state.health - damage);
+  state.shake = Math.max(state.shake, 0.35 + force * 0.25);
+  state.combo = 1;
+  state.comboTimer = 0;
+  showCombo();
+  popup(`-${damage}`, 'hurt');
+  flashDamage();
+  Sound.bump(force);
+  return true;
+}
+
+// Ran into the back of a car: it is shoved ahead and the player drops behind it
+function rearEnd(e, length) {
+  const u = e.userData;
+  const before = u.speed;
+  const closing = Math.max(0, playerSpeed() - before);
+  e.position.z = -length;
+  u.bumped = true;
+  if (takeHit('rear', closing, u.mass, sideOf(e))) {
+    u.speed += closing * 0.25 / u.mass;
+    scrapeBurst(player.position.x, 0.7, -PLAYER_BOX.halfL);
+  }
+  state.speed = Math.min(state.speed, before * 0.85);
+  state.nitroMul = 1;
+}
+
+// Push the two cars apart and send the player back to the free side
+function sideSwipe(e, width) {
+  const u = e.userData;
+  const side = sideOf(e);
+  const overlap = width - dxTo(e);
+  const impact = Math.abs(state.lateralVel) + Math.abs(playerSpeed() - u.speed) * 0.2;
+  state.laneX += side * overlap / 2;
+  u.laneX -= side * overlap / 2;
+  u.prevDx = width;
+  state.lateralVel = side * HITS.side.push; // always bounces off, even when already stunned
+  cancelSteer();
+
+  // nearest lane on this side of the other car
+  const free = LANES.map((_, i) => i).filter(i => (LANES[i] - u.laneX) * side >= width);
+  if (free.length && !free.includes(state.targetLane)) {
+    state.targetLane = side > 0 ? free[0] : free[free.length - 1];
+  }
+
+  u.bumped = true;
+  u.shove = -side * 3;
+  if (!takeHit('side', impact, u.mass, side)) return;
+  scrapeBurst(player.position.x - side * PLAYER_BOX.halfW, 0.7, clamp(e.position.z / 2, -1.8, 1.8));
 }
 
 export function checkOilSlicks() {
@@ -61,6 +144,15 @@ export function checkCollectibles() {
   for (let i = collectibles.length - 1; i >= 0; i--) {
     const c = collectibles[i];
     if (dxTo(c) > 1.6 || Math.abs(c.position.z) > 2.5) continue;
+    if (c.userData.type === 'repair' && state.health < HEALTH_MAX) {
+      const healed = Math.min(REPAIR_AMOUNT, HEALTH_MAX - state.health);
+      state.health += healed;
+      popup(`+${healed}`, 'heal');
+      collectBurst(player.position.x, 1.1, -1.5, 0x3dff9a);
+      removeCollectible(i);
+      Sound.repair();
+      continue;
+    }
     const bolt = c.userData.type === 'lightning';
     if (bolt) raiseCombo();
     else if (state.comboTimer > 0) state.comboTimer = COMBO_WINDOW;
@@ -88,12 +180,12 @@ export function trackNearMiss() {
 // Called for every overtaken car; true if it counted as a near miss
 export function scoreNearMiss(e) {
   const u = e.userData;
-  if (u.danger < 0 || state.elapsed - u.danger > 1.6) return false;
+  if (u.bumped || u.danger < 0 || state.elapsed - u.danger > 1.6) return false;
   raiseCombo();
   state.nearMissCount++;
   const points = 15 * state.combo;
   state.score += points;
-  popup(`مرور قريب! +${points}`, 'near');
+  popup(t('nearMiss', { n: points }), 'near');
   Sound.nearMiss();
   return true;
 }

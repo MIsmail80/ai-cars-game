@@ -9,17 +9,69 @@ export const DESPAWN_Z = 22;
 
 export const DAY_NIGHT_PERIOD = 120; // seconds for a full night→day→night cycle
 
+// seconds a steering key/finger must be held before the car goes all the way
+// to the edge lane — anything shorter is a tap and moves exactly one lane
+export const STEER_HOLD_TIME = 0.28;
+
+// Cars offered in the garage. To add one, drop its .glb in models/ and add an entry:
+//   id, brand, name   unique id + texts shown in the garage
+//   file              path of the .glb
+//   length            length in world units (traffic cars are about 4.4)
+//   rotationY         turns the model so its nose faces -Z
+//   paint             (optional) regex of mesh or material names the colour picker tints
+//   hide              (optional) regex of mesh names to hide
+//   wheels            (optional) procedural spinning wheels; leave out to keep the model's own (static)
+//   tail              (optional) pair of brake lights
+//   credit            (optional) attribution shown in the garage
+export const CAR_MODELS = [
+  {
+    id: 'ae86',
+    brand: 'TOYOTA',
+    name: 'SPRINTER TRUENO AE86',
+    file: 'models/toyota_ae86.glb',
+    length: 4.4,
+    rotationY: Math.PI,
+    paint: /^Car$/,
+    hide: /^Wheel\d$/,
+    wheels: { radius: 0.33, width: 0.24, x: 0.78, front: -1.3, rear: 1.3 },
+    tail: { x: 0.56, y: 0.78, z: 2.1, w: 0.36, h: 0.1 },
+    credit: { author: 'IvOfficial', authorUrl: 'https://www.ivanrazza.com/home', source: 'Poly Pizza', sourceUrl: 'https://poly.pizza/m/ZEFWmOPSgh', license: 'CC-BY 3.0' },
+  },
+];
+
 export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff];
 
 export const ENEMY_COLORS = [0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00];
 
 // speed: absolute world units/s — halfW/halfL: hitbox half extents
+// mass: how hard hitting it feels (see HITS)
 export const CAR_TYPES = {
-  sedan: { weight: 5, speed: [24, 33], halfW: 0.95, halfL: 2.1 },
-  truck: { weight: 3, speed: [18, 25], halfW: 1.15, halfL: 3.5 },
-  sports: { weight: 3, speed: [30, 39], halfW: 0.95, halfL: 2.0 },
+  sedan: { weight: 5, mass: 1, speed: [24, 33], halfW: 0.95, halfL: 2.1 },
+  truck: { weight: 3, mass: 1.5, speed: [18, 25], halfW: 1.15, halfL: 3.5 },
+  sports: { weight: 3, mass: 0.85, speed: [30, 39], halfW: 0.95, halfL: 2.0 },
 };
 export const PLAYER_BOX = { halfW: 0.85, halfL: 2.0 };
+
+// Car health and what each kind of hit does to the player. Every value is for a
+// hit of force 1; the real force (0.5–2) is impact speed / ref × the other car's mass.
+//   damage     health lost
+//   speedKept  share of the speed left
+//   stun       seconds without acceleration or nitro, with loose steering
+//   push       sideways bounce (units/s)
+//   yaw        how far the nose is knocked off line (radians)
+//   ref        impact speed (units/s) that counts as force 1
+export const HEALTH_MAX = 100;
+export const HITS = {
+  rear: { damage: 24, speedKept: 0.45, stun: 1.1, push: 5, yaw: 0.3, ref: 40 },
+  side: { damage: 10, speedKept: 0.6, stun: 0.7, push: 7, yaw: 0.16, ref: 14 },
+  cone: { damage: 6, speedKept: 0.78, stun: 0.45, push: 2.5, yaw: 0.1, ref: 50 },
+};
+// contact narrower than this on a car's rear corner counts as a side swipe
+export const GLANCE_WIDTH = 0.5;
+
+export const REPAIR_AMOUNT = 25;
+// chance that a pickup is a repair: from slight damage to a nearly dead car
+export const REPAIR_CHANCE = [0.15, 0.5];
 
 export const COLLECTIBLE_TYPES = ['lightning', 'coin'];
 
