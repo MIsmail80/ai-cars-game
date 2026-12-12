@@ -17,7 +17,7 @@
 ## 🎮 نبذة سريعة
 
 لعبة سباق ليلي (endless runner) بـ Three.js عبر CDN — بدون build tools.
-- `game.js` = منطق اللعبة، `sound.js` = الصوت، `index.html` = الواجهة (عربي RTL)
+- `src/` = منطق اللعبة مقسّم modules (نقطة الدخول `src/main.js`)، `sound.js` = الصوت، `index.html` = الواجهة (عربي RTL)
 - التشغيل: `serve-node.bat` (سيرفر Node.js على بورت 8000)، ثم فتح المتصفح
 
 ## ⚙️ قواعد العمل على اللعبة

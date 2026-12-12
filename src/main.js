@@ -2,6 +2,7 @@
 //  Main — entry point & game loop (wires all modules together)
 // ============================================================
 
+import * as THREE from 'three';
 import { state } from './state.js';
 import { renderer, scene, camera } from './scene.js';
 import { updateRoad, updateScenery } from './road.js';
