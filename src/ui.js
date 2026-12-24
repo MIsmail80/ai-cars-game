@@ -11,9 +11,9 @@ import { clearObstacles } from './obstacles.js';
 import { resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
 import { formatTime, finalScoreEl, newBestEl, bestEl, bestTimeEl, refreshBestDisplay } from './hud.js';
 import { setTogglePause } from './input.js';
+import { initModelSelect, showModelSelect, hideModelSelect } from './modelSelect.js';
 import { Sound } from '../sound.js';
 
-const overlay = document.getElementById('overlay');
 const gameoverEl = document.getElementById('gameover');
 const pauseBtn = document.getElementById('pauseBtn');
 const pauseOverlay = document.getElementById('pauseOverlay');
@@ -64,9 +64,12 @@ export function startGame() {
   Sound.startGame();
   Sound.startEngine();
 
-  overlay.classList.add('hidden');
+  hideModelSelect();
   gameoverEl.classList.add('hidden');
 }
+
+// Expose startGame globally for modelSelect.js
+window.startGame = startGame;
 
 export function gameOver() {
   state.running = false;
@@ -99,7 +102,6 @@ export function gameOver() {
   setTimeout(() => gameoverEl.classList.remove('hidden'), 600);
 }
 
-document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 
 // ---------- Car customization UI ----------
@@ -146,3 +148,6 @@ timeModePickerEl.querySelectorAll('.time-mode-btn').forEach((el) => {
 refreshBestDisplay();
 refreshTimeModeUI();
 refreshCustomizationUI();
+initModelSelect();
+// Show model select screen on startup (game scene renders behind it)
+showModelSelect();

@@ -13,7 +13,7 @@ export const state = {
   targetLane: 1,
   lateralSpeed: 14,
   lateralVel: 0,
-  laneRepeatDelay: 0.18,
+  holdThreshold: 0.2, // seconds to hold for "jump to farthest lane"
   score: 0,
   best: Number(localStorage.getItem('nightRacerBest') || 0),
   bestTime: Number(localStorage.getItem('nightRacerBestTime') || 0),
@@ -39,11 +39,11 @@ export const state = {
   // oil slick effect
   oilTimer: 0,
   paused: false,
-  // internal key-repeat tracking
-  _leftHeld: false,
-  _leftHoldTime: 0,
-  _rightHeld: false,
-  _rightHoldTime: 0,
+  // internal hold tracking for lane jump
+  _leftHoldStart: 0,
+  _rightHoldStart: 0,
+  _leftJumped: false,
+  _rightJumped: false,
   obstacleTimer: 0,
 };
 
@@ -66,10 +66,10 @@ export function resetState() {
   state.distance = 0;
   state.topSpeed = 0;
   state.paused = false;
-  state._leftHeld = false;
-  state._leftHoldTime = 0;
-  state._rightHeld = false;
-  state._rightHoldTime = 0;
+  state._leftHoldStart = 0;
+  state._rightHoldStart = 0;
+  state._leftJumped = false;
+  state._rightJumped = false;
   state.obstacleTimer = 0;
 }
 

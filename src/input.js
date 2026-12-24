@@ -23,20 +23,44 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 // Touch: tap left/right half to change lanes; double-tap right half = nitro
+// Long-press (> holdThreshold) = jump to farthest lane in that direction
 let lastTapTime = 0;
+let touchHoldTimer = null;
+let touchHoldFired = false;
+
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.running || state.paused) return;
-  if (e.clientX < window.innerWidth / 2) {
-    moveLane(-1);
-  } else {
-    const now = performance.now();
-    if (now - lastTapTime < 300) {
-      activateNitro();
-      lastTapTime = 0;
-    } else {
-      moveLane(1);
-      lastTapTime = now;
+  const isLeft = e.clientX < window.innerWidth / 2;
+  const dir = isLeft ? -1 : 1;
+
+  // Immediate lane change on tap
+  moveLane(dir);
+
+  // Start hold timer for long-press detection
+  touchHoldFired = false;
+  if (touchHoldTimer) clearTimeout(touchHoldTimer);
+  touchHoldTimer = setTimeout(() => {
+    touchHoldFired = true;
+    // Jump to farthest lane
+    const targetLane = dir > 0 ? LANES.length - 1 : 0;
+    if (state.targetLane !== targetLane) {
+      state.targetLane = targetLane;
+      Sound.laneChange();
     }
+  }, state.holdThreshold * 1000);
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (touchHoldTimer) {
+    clearTimeout(touchHoldTimer);
+    touchHoldTimer = null;
+  }
+});
+
+canvas.addEventListener('pointercancel', () => {
+  if (touchHoldTimer) {
+    clearTimeout(touchHoldTimer);
+    touchHoldTimer = null;
   }
 });
 
