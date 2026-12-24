@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z } from './config.js';
-import { roadCenterX } from './road.js';
+import { roadCenterX, roadPitch, roadY } from './road.js';
 import { scene } from './scene.js';
 import { tint, box, merge } from './geo.js';
 import { enemies, makesWall } from './enemies.js';
@@ -66,8 +66,8 @@ export function spawnObstacle() {
   if (!lanes.length) return;
   const lane = lanes[Math.floor(Math.random() * lanes.length)];
   const o = type === 'cone' ? buildCone() : buildOilSlick();
-  o.position.set(roadCenterX(z) + LANES[lane], 0, z);
-  o.userData = { obstacleType: type, lane, laneX: LANES[lane], knock: null };
+  o.position.set(roadCenterX(z) + LANES[lane], roadY(z), z);
+  o.userData = { obstacleType: type, lane, laneX: LANES[lane], air: 0, knock: null };
   scene.add(o);
   obstacles.push(o);
 }
@@ -87,12 +87,12 @@ export function updateObstacles(move, dt) {
     o.position.z += move;
     if (k) {
       k.vy -= 20 * dt;
-      o.position.y = Math.max(0.2, o.position.y + k.vy * dt);
+      u.air = Math.max(0.2, u.air + k.vy * dt); // height above the road
       o.position.z += k.vz * dt;
       u.laneX += k.vx * dt;
       o.rotation.x += k.spin * dt;
       o.rotation.z += k.spin * 0.6 * dt;
-      if (o.position.y <= 0.2) { k.vy *= -0.4; k.vx *= 0.6; k.vz *= 0.7; k.spin *= 0.5; }
+      if (u.air <= 0.2) { k.vy *= -0.4; k.vx *= 0.6; k.vz *= 0.7; k.spin *= 0.5; }
     } else if (u.obstacleType === 'cone') {
       for (const e of enemies) {
         if (Math.abs(e.userData.laneX - u.laneX) < 1.8 && Math.abs(e.position.z - o.position.z) < e.userData.halfL) {
@@ -101,6 +101,8 @@ export function updateObstacles(move, dt) {
       }
     }
     o.position.x = roadCenterX(o.position.z) + u.laneX;
+    o.position.y = roadY(o.position.z) + u.air;
+    if (!k) o.rotation.x = roadPitch(o.position.z);
     if (o.position.z > DESPAWN_Z) {
       scene.remove(o);
       obstacles.splice(i, 1);

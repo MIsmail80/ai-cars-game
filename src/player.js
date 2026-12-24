@@ -9,7 +9,7 @@ import { createRig } from './models.js';
 import { scene, envMap } from './scene.js';
 import { registerNightLight } from './daynight.js';
 import { state } from './state.js';
-import { roadCenterX, roadHeading } from './road.js';
+import { roadCenterX, roadHeading, roadPitch, roadY } from './road.js';
 import { keys, updateSteering } from './input.js';
 
 const { damp, clamp } = THREE.MathUtils;
@@ -97,8 +97,8 @@ export function resetPlayer() {
 
 // Put the car on the road and apply the cosmetic body motion
 function placePlayer(dt, move) {
-  player.position.set(roadCenterX(0) + state.laneX, 0, 0);
-  player.rotation.y = roadHeading(0) + yaw + spin;
+  player.position.set(roadCenterX(0) + state.laneX, roadY(0), 0);
+  player.rotation.set(roadPitch(0), roadHeading(0) + yaw + spin, 0);
   body.rotation.set(pitch, 0, roll);
   // suspension: fine road buzz that grows with speed
   const t = performance.now() * 0.001;

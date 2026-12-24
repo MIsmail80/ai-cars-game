@@ -326,8 +326,19 @@ kbd {
 #carName { margin-top: 10px; font-size: clamp(16px, 1.7vw, 26px); font-weight: 800; }
 #carCount { margin-top: 6px; font-size: 14px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-#carPaint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; margin: 5vh 0 4.5vh; }
+#carPaint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; margin: 3.5vh 0; }
 #carPaint .chip { flex: none; padding: 6px 14px; }
+/* ---------- Track select ---------- */
+.track-select { display: flex; align-items: center; gap: 12px; margin-bottom: 3.5vh; }
+.track-select .icon-btn { width: 46px; height: 46px; }
+#trackCard { position: relative; flex: 1; min-width: 0; height: clamp(84px, 15vh, 130px); overflow: hidden; border: 1px solid var(--line); border-radius: 2px; background: #0d0f12; }
+#trackThumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+#trackCard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0, 0, 0, 0.8)); }
+#trackCard span, #trackCard b { position: absolute; z-index: 1; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+#trackLabel { top: 6px; left: 12px; font-size: 13px; }
+#trackCount { right: 12px; bottom: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#trackName { left: 12px; bottom: 6px; font-size: clamp(18px, 1.7vw, 26px); }
+
 #overlay .primary { height: clamp(58px, 10vh, 92px); font-size: clamp(22px, 2vw, 32px); }
 .garage-best { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
 .garage-best b { color: var(--text); }
@@ -375,7 +386,9 @@ kbd {
   .logo span { font-size: 12px; margin-top: 5px; }
   .garage-title { margin-top: 14px; font-size: 24px; }
   .garage-controls { width: 100%; margin: auto 0 10px; }
-  #carPaint { margin: 20px 0; }
+  #carPaint { margin: 14px 0; }
+  .track-select { margin-bottom: 12px; }
+  #trackCard { height: 72px; }
   #gauge { width: 140px; height: 140px; left: 10px; }
   #health { left: 12px; width: 104px; gap: 6px; }
   #healthValue { display: none; }
@@ -398,7 +411,11 @@ kbd {
   #carBrand { font-size: 30px; }
   #carName { margin-top: 2px; font-size: 15px; }
   #carCount { margin-top: 0; }
-  #carPaint { margin: 10px 0; gap: 8px 14px; }
+  #carPaint { margin: 8px 0; gap: 8px 14px; }
+  .track-select { margin-bottom: 8px; }
+  .track-select .icon-btn { height: 40px; }
+  #trackCard { height: 52px; }
+  #trackLabel { display: none; }
   #overlay .primary { height: 48px; }
   .garage-best { margin-top: 6px; }
   .panel { padding: 16px 22px; }
@@ -408,6 +425,9 @@ kbd {
   #speed { font-size: 34px; }
   .nitro-label { bottom: 12px; }
   #score { font-size: 38px; }
+}
+@media (max-height: 420px) {
+  .garage-title { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .popup, #banner.show { animation-timing-function: linear; }

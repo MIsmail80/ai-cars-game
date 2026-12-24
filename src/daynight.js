@@ -3,7 +3,8 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { DAY_NIGHT_PERIOD, LEVEL_THEMES } from './config.js';
+import { DAY_NIGHT_PERIOD } from './config.js';
+import { TRACKS, track } from './tracks.js';
 import {
   scene, moonLight, stars, sun, mountainMat, ridgeMat, ground, ambientLight, skyUniforms, glowMats,
 } from './scene.js';
@@ -27,12 +28,12 @@ let dayFactor = 0;
 export function getDayFactor() { return dayFactor; }
 
 export function resetDayTime() {
-  dayTime = timeMode === 'day' ? DAY_NIGHT_PERIOD / 2 : 0;
+  dayTime = timeMode === 'day' || track.startInDay ? DAY_NIGHT_PERIOD / 2 : 0;
 }
 
 // ---------- Palettes ----------
 const C = hex => new THREE.Color(hex);
-const DAY = {
+const DEFAULT_DAY = {
   sky: C(0x2f86e0), horizon: C(0xbfe2f7), ambient: C(0xd5e6ff),
   light: C(0xfff0d0), mountain: C(0x5f7fa8), ground: C(0x4b6b58), lower: C(0x6b7a68),
 };
@@ -43,17 +44,20 @@ const MOUNTAIN_NIGHT = C(0x12062a);
 const FACADE_NIGHT = C(0x4a4a5c);
 const FACADE_DAY = C(0xffffff);
 
-const themeColors = LEVEL_THEMES.map(t => ({
-  sky: C(t.sky), horizon: C(t.horizon), ambient: C(t.ambient), neon: C(t.neon),
-}));
+const toColors = o => Object.fromEntries(Object.entries(o).map(([k, hex]) => [k, C(hex)]));
+const palettes = new Map(TRACKS.map(t => [t, {
+  day: { ...DEFAULT_DAY, ...toColors(t.day) },
+  themes: t.themes.map(toColors),
+}]));
 // the current night palette eases toward the active level's theme
-let theme = themeColors[0];
+let theme = palettes.get(track).themes[0];
 const night = { sky: C(0), horizon: C(0), ambient: C(0), neon: C(0) };
 for (const k in night) night[k].copy(theme[k]);
 
 // `instant` skips the fade (used when a new run starts)
 export function updateSceneColors(level, instant = false) {
-  theme = themeColors[(level - 1) % themeColors.length];
+  const { themes } = palettes.get(track);
+  theme = themes[(level - 1) % themes.length];
   if (instant) for (const k in night) night[k].copy(theme[k]);
 }
 
@@ -73,6 +77,7 @@ export function updateDayNight(dt) {
     dayFactor = THREE.MathUtils.smoothstep(raw, 0.15, 0.85);
   }
   const f = dayFactor;
+  const DAY = palettes.get(track).day;
   const dusk = 4 * f * (1 - f); // peaks halfway through the transition
 
   const k = 1 - Math.exp(-dt * 1.5);

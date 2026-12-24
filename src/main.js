@@ -7,6 +7,8 @@ import { state } from './state.js';
 import { renderer, updateBackdrop } from './scene.js';
 import { updateRoad } from './road.js';
 import { updateScenery } from './scenery.js';
+import { updateAnasTrack } from './anasTrack.js';
+import { TRACKS, trackWorld } from './tracks.js';
 import { player, updatePlayer, updatePlayerIdle, updatePlayerCrash, startSpin } from './player.js';
 import { updateCamera } from './camera.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
@@ -175,17 +177,21 @@ function animate() {
 
   updateDayNight(dt);
   updateScenery();
+  updateAnasTrack();
   updateCamera(dt);
   updateBackdrop();
   renderFrame();
 }
 
-// Draw the road once behind the menu so its shaders are ready when a race starts
+// Draw every track once behind the menu so its shaders are ready when a race starts
 updateDayNight(0);
 updateRoad(0);
 updatePlayerIdle(0, 0);
 updateScenery();
 updateCamera(0);
+const active = TRACKS.map(({ id }) => trackWorld(id).visible);
+for (const { id } of TRACKS) trackWorld(id).visible = true;
 renderFrame();
+TRACKS.forEach(({ id }, i) => { trackWorld(id).visible = active[i]; });
 
 animate();

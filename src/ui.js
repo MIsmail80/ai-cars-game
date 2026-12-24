@@ -5,6 +5,7 @@
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad } from './road.js';
 import { CAR_MODELS, CAR_COLORS } from './config.js';
+import { TRACKS, track, trackIdx, setTrack } from './tracks.js';
 import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
 import { showCar, setGaragePaint } from './garage.js';
 import { clearEnemies } from './enemies.js';
@@ -167,6 +168,22 @@ function cycleCar(dir) {
 prevBtn.addEventListener('click', () => cycleCar(-1));
 nextBtn.addEventListener('click', () => cycleCar(1));
 
+// ---------- Track select ----------
+const thumbs = TRACKS.map(({ id }) => Object.assign(new Image(), { src: `assets/tracks/${id}.jpg` })); // preloaded
+
+function refreshTrack() {
+  $('trackThumb').src = thumbs[trackIdx].src;
+  $('trackName').textContent = t(`track_${track.id}`);
+  $('trackCount').textContent = `${trackIdx + 1} / ${TRACKS.length}`;
+}
+
+function cycleTrack(dir) {
+  setTrack((trackIdx + dir + TRACKS.length) % TRACKS.length);
+  refreshTrack();
+}
+$('prevTrack').addEventListener('click', () => cycleTrack(-1));
+$('nextTrack').addEventListener('click', () => cycleTrack(1));
+
 // ---------- Settings panel ----------
 const settingsBtn = $('settingsBtn');
 function toggleSettings(open) {
@@ -180,6 +197,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') toggleSettings(false);
   else if (e.code === 'ArrowLeft' && !e.repeat) cycleCar(-1);
   else if (e.code === 'ArrowRight' && !e.repeat) cycleCar(1);
+  else if (e.code === 'ArrowUp' && !e.repeat) cycleTrack(-1);
+  else if (e.code === 'ArrowDown' && !e.repeat) cycleTrack(1);
   else if (e.code === 'Enter' && !e.repeat && !e.target.closest?.('button, a, summary')) startGame();
 });
 
@@ -188,7 +207,7 @@ const colorButtons = [...document.querySelectorAll('.color-swatch')];
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const langButtons = languages.map(({ id, label, dir }) => {
   const el = Object.assign(document.createElement('button'), { className: 'chip', textContent: label, lang: id, dir });
-  el.addEventListener('click', () => { setLang(id); refreshPickers(); refreshCar(); });
+  el.addEventListener('click', () => { setLang(id); refreshPickers(); refreshCar(); refreshTrack(); });
   return el;
 });
 $('langPicker').append(...langButtons);
@@ -228,4 +247,5 @@ qualityBtn.addEventListener('click', () => { setQuality(getQuality() === 'high' 
 refreshBest();
 refreshPickers();
 refreshCar();
+refreshTrack();
 showCar(carModelIdx);

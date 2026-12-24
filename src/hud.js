@@ -94,7 +94,7 @@ export function showCombo() {
 const _v = new THREE.Vector3();
 let popupSide = 1;
 export function popup(text, kind) {
-  _v.set(player.position.x, 2.2, 0).project(camera);
+  _v.set(player.position.x, player.position.y + 2.2, 0).project(camera);
   const el = document.createElement('div');
   el.className = `popup ${kind}`;
   el.textContent = text;

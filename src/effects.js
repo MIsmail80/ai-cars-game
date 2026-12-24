@@ -49,6 +49,7 @@ class Particles {
     }));
     points.frustumCulled = false;
     points.renderOrder = 5;
+    this.points = points;
     scene.add(points);
   }
 
@@ -219,6 +220,8 @@ export function updateEffects(dt, move, height) {
     if (driving) emitContinuous(speed);
   }
 
+  // particle and streak heights are relative to the road under the player
+  glow.points.position.y = smoke.points.position.y = lines.position.y = player.position.y;
   glow.update(dt, move);
   smoke.update(dt, move);
   updateSpeedLines(driving && !state.crashing ? speed : 0, move);

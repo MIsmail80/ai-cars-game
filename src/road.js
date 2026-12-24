@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { ROAD_WIDTH } from './config.js';
+import { track, trackWorld } from './tracks.js';
 
 // The track is a pure function of travelled distance, so every point on it is
 // fixed in the world and everything on the road scrolls consistently.
@@ -13,10 +14,11 @@ export const roadState = {
 };
 
 export function roadCenterX(z) {
-  const d = roadState.distance - z;
-  const p = roadState.curvePhase;
-  const envelope = THREE.MathUtils.smoothstep(d, 60, 380) * (6 + 5 * Math.sin(d * 0.0023 + p * 1.3));
-  return envelope * (Math.sin(d * 0.013 + p) + 0.45 * Math.sin(d * 0.0057 + p * 1.7));
+  return track.centerX(roadState.distance - z, roadState.curvePhase);
+}
+
+export function roadY(z) {
+  return track.height(roadState.distance - z);
 }
 
 // Yaw (rotation.y) that points a -Z-facing object along the road at z
@@ -24,9 +26,15 @@ export function roadHeading(z) {
   return -Math.atan((roadCenterX(z - 2) - roadCenterX(z + 2)) / 4);
 }
 
+// Pitch (rotation.x) that lays a -Z-facing object on the slope at z
+export function roadPitch(z) {
+  return Math.atan((roadY(z - 2) - roadY(z + 2)) / 4);
+}
+
 export function resetRoad() {
   roadState.distance = 0;
   roadState.curvePhase = Math.random() * 100;
+  updateRoad(0);
 }
 
 // ---------- Textures ----------
@@ -126,7 +134,7 @@ export const railMat = new THREE.MeshStandardMaterial({
 });
 export const trimMat = new THREE.MeshBasicMaterial({ color: 0xff00c8, side: THREE.DoubleSide });
 
-export const roadGroup = new THREE.Group();
+const roadGroup = trackWorld('neon');
 const half = ROAD_WIDTH / 2;
 const asphalt = makeRibbon([-half, 0.02], [half, 0.02], roadMat);
 asphalt.receiveShadow = true;
@@ -139,6 +147,7 @@ for (const s of [-1, 1]) {
 // ---------- Per-frame world scroll ----------
 export function updateRoad(move) {
   roadState.distance += move;
+  if (!roadGroup.visible) return;
   roadMap.offset.y = roadGlowMap.offset.y = -(roadState.distance / TEX_LEN) % 1;
 
   for (let i = 0; i <= ROWS; i++) {

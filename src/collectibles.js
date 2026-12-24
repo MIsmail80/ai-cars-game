@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, COLLECTIBLE_TYPES, HEALTH_MAX, REPAIR_CHANCE } from './config.js';
-import { roadCenterX } from './road.js';
+import { roadCenterX, roadY } from './road.js';
 import { scene } from './scene.js';
 import { state } from './state.js';
 import { obstacles } from './obstacles.js';
@@ -63,7 +63,7 @@ export function spawnCollectible() {
   for (let i = 0; i < n; i++) {
     const c = buildCollectible(type);
     const cz = z - i * 5;
-    c.position.set(roadCenterX(cz) + laneX, 1.2, cz);
+    c.position.set(roadCenterX(cz) + laneX, roadY(cz) + 1.2, cz);
     c.userData = { type, laneX, phase: i * 0.6 };
     scene.add(c);
     collectibles.push(c);
@@ -82,7 +82,7 @@ export function updateCollectibles(move, dt) {
     u.phase += dt;
     c.position.z += move;
     c.position.x = roadCenterX(c.position.z) + u.laneX;
-    c.position.y = 1.2 + Math.sin(u.phase * 3) * 0.15;
+    c.position.y = roadY(c.position.z) + 1.2 + Math.sin(u.phase * 3) * 0.15;
     c.rotation.y = u.phase * 2.6;
     if (c.position.z > 5) removeCollectible(i);
   }

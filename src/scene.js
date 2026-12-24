@@ -3,7 +3,8 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { roadGroup, roadState, roadMat, trimMat } from './road.js';
+import { roadState, roadMat, trimMat } from './road.js';
+import { trackWorld } from './tracks.js';
 
 // ---------- Renderer ----------
 export const canvas = document.getElementById('game');
@@ -131,12 +132,14 @@ export const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.position.z = -GROUND_L / 2 + 100;
 ground.receiveShadow = true;
-scene.add(ground, roadGroup);
+const neonWorld = trackWorld('neon');
+neonWorld.add(ground);
+scene.add(neonWorld);
 registerGlow(ground.material, 0.75, 0.05);
 
 // ---------- Backdrop (sun, stars, mountains) — follows the camera ----------
 const backdrop = new THREE.Group();
-scene.add(backdrop);
+neonWorld.add(backdrop);
 
 export const sun = (() => {
   const c = document.createElement('canvas');
@@ -177,7 +180,7 @@ export const stars = (() => {
     color: 0xdfe6ff, size: 1.7, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false,
   }));
 })();
-backdrop.add(stars);
+scene.add(stars); // on every track: in the room they are the glowing ones on the ceiling
 
 export const mountainMat = new THREE.MeshBasicMaterial({ color: 0x12062a, fog: false });
 export const ridgeMat = new THREE.LineBasicMaterial({ color: 0xff00c8, fog: false, transparent: true, opacity: 0.5 });
@@ -193,7 +196,7 @@ for (let i = 0; i < 22; i++) {
 }
 
 export function updateBackdrop() {
-  backdrop.position.x = camera.position.x * 0.92; // slight parallax
+  backdrop.position.x = stars.position.x = camera.position.x * 0.92; // slight parallax
   sky.position.copy(camera.position);
   // plane v grows toward -Z, so a growing offset scrolls the grid toward the camera
   gridTex.offset.y = (roadState.distance / GRID) % 1;

@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES, PLAYER_BOX } from './config.js';
 import { buildCar } from './car.js';
-import { roadCenterX, roadHeading } from './road.js';
+import { roadCenterX, roadHeading, roadPitch, roadY } from './road.js';
+import { track } from './tracks.js';
 import { scene } from './scene.js';
 import { state } from './state.js';
 import { obstacles } from './obstacles.js';
@@ -57,11 +58,13 @@ export function spawnEnemy() {
 
   const name = pick(typeBag);
   const type = CAR_TYPES[name];
-  const color = pick(ENEMY_COLORS);
+  const is77 = track.car77 && name === 'sports';
+  const color = is77 ? 0xffa800 : pick(ENEMY_COLORS);
   const e = pools[name].pop() || buildCar(name, color);
   const u = e.userData;
   u.setColor(color);
   u.setBrake(false);
+  u.set77?.(is77);
   u.signals.forEach(s => { s.visible = false; });
   const lane = pick(lanes);
   Object.assign(u, {
@@ -75,7 +78,7 @@ export function spawnEnemy() {
   u.speed = u.cruise;
   e.rotation.set(0, 0, 0);
   u.body.rotation.set(0, 0, 0);
-  e.position.set(roadCenterX(z) + u.laneX, 0, z);
+  e.position.set(roadCenterX(z) + u.laneX, roadY(z), z);
   scene.add(e);
   enemies.push(e);
 }
@@ -174,6 +177,8 @@ export function updateEnemies(move, dt) {
 
     e.position.z += move - u.speed * dt;
     e.position.x = roadCenterX(e.position.z) + u.laneX;
+    e.position.y = roadY(e.position.z);
+    e.rotation.x = roadPitch(e.position.z);
     const slide = dt > 0 ? (u.laneX - prevX) / dt : 0;
     if (!u.hit) e.rotation.y = roadHeading(e.position.z) - slide * 0.03;
     u.body.rotation.z = damp(u.body.rotation.z, slide * 0.012, 8, dt);

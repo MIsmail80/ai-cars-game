@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { camera } from './scene.js';
-import { roadCenterX, roadHeading } from './road.js';
+import { roadCenterX, roadHeading, roadY } from './road.js';
 import { player } from './player.js';
 import { state } from './state.js';
 
@@ -16,6 +16,9 @@ let laneFollow = 0, fov = 60, roll = 0, pull = 0;
 const orbitPos = new THREE.Vector3(), orbitLook = new THREE.Vector3();
 const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 const look = new THREE.Vector3();
+
+// Road height averaged over a stretch, so tile joints don't jolt the view
+const smoothY = z => (roadY(z - 12) + roadY(z - 4) + roadY(z + 4) + roadY(z + 12)) / 4;
 
 export function updateCamera(dt) {
   const w = window.innerWidth, h = window.innerHeight;
@@ -29,22 +32,26 @@ export function updateCamera(dt) {
   const r = 6.4 + portrait * 4.6;
   orbitPos.set(
     player.position.x + Math.sin(orbitAngle) * r,
-    2.1 + Math.sin(orbitAngle * 0.7) * 0.5,
+    player.position.y + 2.1 + Math.sin(orbitAngle * 0.7) * 0.5,
     Math.cos(orbitAngle) * r
   );
-  orbitLook.set(player.position.x, 0.7, 0);
+  orbitLook.set(player.position.x, player.position.y + 0.7, 0);
 
   // ---------- Chase cam: rigid to the road, soft across lanes ----------
   laneFollow = damp(laneFollow, state.laneX, 7, dt);
   pull = damp(pull, boost * 1.6 + clamp(state.longAccel * 0.015, -0.9, 0.5), 4, dt);
   const center = roadCenterX(0);
   const ahead = roadCenterX(-26);
+  const height = smoothY(0), heightAhead = smoothY(-20);
+  const slope = heightAhead - height;
+  // uphill: rise a little to see over the crest; downhill: look down the slope
+  const rise = Math.max(0, slope) * 0.4, dip = Math.min(0, slope) * 0.6;
   chasePos.set(
     center + laneFollow * 0.62 - (ahead - center) * 0.12,
-    3.9 + portrait * 1.9,
+    height + rise + 3.9 + portrait * 1.9,
     8.6 + portrait * 3.4 + pull
   );
-  chaseLook.set(lerp(center, ahead, 0.75) + laneFollow * 0.42, 1.1, -20);
+  chaseLook.set(lerp(center, ahead, 0.75) + laneFollow * 0.42, height + dip + 1.1, -20);
 
   // ---------- Blend ----------
   const target = state.running ? 1 : 0;

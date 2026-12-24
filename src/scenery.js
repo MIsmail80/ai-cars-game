@@ -3,18 +3,20 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { scene, registerGlow } from './scene.js';
+import { registerGlow } from './scene.js';
 import { roadState, roadCenterX, roadHeading } from './road.js';
 import { tint, box, merge } from './geo.js';
+import { trackWorld } from './tracks.js';
 
 // Each object owns a fixed slot along the track (slot * spacing), so it is
 // static in the world; instances are recycled as slots scroll past the camera.
 const BEHIND = 40;
 const strips = [];
+const neonWorld = trackWorld('neon');
 const dummy = new THREE.Object3D();
 
 // Stable pseudo-random value per slot
-function hash(n, salt) {
+export function hash(n, salt) {
   const s = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
@@ -24,41 +26,43 @@ function zone(slot, spacing) {
   return Math.floor((slot * spacing) / 1400) % 3;
 }
 
-// place(slot) → { offset, scale, rot } or null to leave the slot empty
-function addStrip({ meshes, spacing, range, place }) {
+// place(slot) → { offset, y, scale, rot } or null to leave the slot empty
+//   offset is from the road centre; give x instead for a fixed sideways position
+export function addStrip({ meshes, spacing, range, place, world = neonWorld }) {
   const count = Math.ceil((range + BEHIND) / spacing);
   for (const m of meshes) {
     m.frustumCulled = false;
     if (m.isInstancedMesh) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    scene.add(m);
+    world.add(m);
   }
-  strips.push({ meshes, spacing, count, place });
+  strips.push({ meshes, spacing, count, place, world });
 }
 
-function instanced(geo, mat, spacing, range) {
+export function instanced(geo, mat, spacing, range) {
   return new THREE.InstancedMesh(geo, mat, Math.ceil((range + BEHIND) / spacing));
 }
 
 export function updateScenery() {
-  for (const { meshes, spacing, count, place } of strips) {
+  for (const { meshes, spacing, count, place, world } of strips) {
+    if (!world.visible) continue;
     const first = Math.ceil((roadState.distance - BEHIND) / spacing);
+    let n = 0; // empty slots are not drawn
     for (let i = 0; i < count; i++) {
       const slot = first + i;
       const z = roadState.distance - slot * spacing;
       const p = place(slot);
-      if (p) {
-        dummy.position.set(roadCenterX(z) + p.offset, 0, z);
-        dummy.rotation.y = roadHeading(z) + (p.rot || 0);
-        dummy.scale.setScalar(p.scale || 1);
-      } else {
-        dummy.scale.setScalar(0);
-      }
+      if (!p) continue;
+      const fixed = p.x !== undefined;
+      dummy.position.set(fixed ? p.x : roadCenterX(z) + p.offset, p.y || 0, z);
+      dummy.rotation.y = (fixed ? 0 : roadHeading(z)) + (p.rot || 0);
+      dummy.scale.setScalar(p.scale || 1);
       dummy.updateMatrix();
-      for (const m of meshes) m.setMatrixAt(i, dummy.matrix);
+      for (const m of meshes) m.setMatrixAt(n, dummy.matrix);
+      n++;
     }
-    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+    for (const m of meshes) { m.count = n; m.instanceMatrix.needsUpdate = true; }
   }
-  updateBillboards();
+  if (neonWorld.visible) updateBillboards();
 }
 
 const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.2 });
@@ -229,7 +233,7 @@ const BOARD_SPACING = 290;
     );
     face.position.set(0, 8, 0);
     group.add(face);
-    scene.add(group);
+    neonWorld.add(group);
     billboards.push(group);
   }
 }

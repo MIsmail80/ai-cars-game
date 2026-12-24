@@ -78,7 +78,7 @@
   <!-- ========== Main menu: car select ========== -->
   <div id="overlay">
     <div class="logo" dir="ltr"><b>NIGHT</b><span>RACER</span></div>
-    <h1 class="garage-title" data-i18n="chooseCar">اختر سيارتك</h1>
+    <h1 class="garage-title" data-i18n="chooseCar">اختر السيارة والتراك</h1>
 
     <div class="garage-controls">
       <div class="car-select" dir="ltr">
@@ -107,6 +107,21 @@
           <button class="color-swatch" data-idx="7" style="--c:#ffffff" data-i18n-title="white"></button>
         </div>
         <button id="glossToggle" class="chip"></button>
+      </div>
+
+      <div class="track-select" dir="ltr">
+        <button id="prevTrack" class="icon-btn cut" data-i18n-title="prevTrack">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+        </button>
+        <div id="trackCard" aria-live="polite">
+          <img id="trackThumb" alt="" />
+          <span id="trackLabel" data-i18n="chooseTrack">التراك</span>
+          <b id="trackName"></b>
+          <span id="trackCount"></span>
+        </div>
+        <button id="nextTrack" class="icon-btn cut" data-i18n-title="nextTrack">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+        </button>
       </div>
 
       <button id="startBtn" class="primary"><span data-i18n="start">ابدأ السباق</span></button>
@@ -162,7 +177,7 @@
         <div><b id="statCombo" dir="ltr">×1</b><span data-i18n="bestCombo">أعلى مضاعف</span></div>
       </div>
       <button id="restartBtn" class="primary"><span data-i18n="playAgain">العب مرة أخرى</span></button>
-      <button id="menuBtn" class="chip" data-i18n="changeCar">تغيير السيارة</button>
+      <button id="menuBtn" class="chip" data-i18n="changeCar">تغيير السيارة أو التراك</button>
       <p class="credits"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> · <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
     </div>
   </div>

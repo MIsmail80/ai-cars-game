@@ -130,6 +130,38 @@ const TYPES = {
   }),
 };
 
+// Black roof and doors with the number 77, like Anas's toy car (sports type only)
+let livery = null;
+function liveryMesh() {
+  if (!livery) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#101014';
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#fff';
+    for (const x of [14, 216]) g.fillRect(x, 0, 26, 256);
+    g.fillStyle = '#ffc21a';
+    g.font = 'italic 900 170px "Arial Black", "Segoe UI Black", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('77', 128, 138, 160);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    livery = {
+      geo: merge([
+        new THREE.PlaneGeometry(1.3, 0.85).rotateX(-Math.PI / 2).translate(0, 1.21, 0.25),
+        new THREE.PlaneGeometry(0.62, 0.3).translate(0, 0.52, 2.24),
+        new THREE.PlaneGeometry(0.9, 0.42).rotateY(Math.PI / 2).translate(1.0, 0.56, 0.1),
+        new THREE.PlaneGeometry(0.9, 0.42).rotateY(-Math.PI / 2).translate(-1.0, 0.56, 0.1),
+      ]),
+      mat: new THREE.MeshStandardMaterial({ map, roughness: 0.4 }),
+    };
+  }
+  return new THREE.Mesh(livery.geo, livery.mat);
+}
+
 export function buildCar(typeName, color) {
   const t = TYPES[typeName];
   const car = new THREE.Group();
@@ -162,6 +194,12 @@ export function buildCar(typeName, color) {
     setColor: hex => { paint.material = paintMaterial(hex); },
     setBrake: on => { tail.material = on ? brakeMat : tailMat; },
   };
+  if (typeName === 'sports') {
+    const decal = liveryMesh();
+    decal.visible = false;
+    body.add(decal);
+    car.userData.set77 = (on) => { decal.visible = on; };
+  }
   return car;
 }
 

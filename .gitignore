@@ -24,3 +24,6 @@ $RECYCLE.BIN/
 # Logs & temp files
 *.log
 *.tmp
+
+# Photos of the real toy track (large, show the home) - kept locally only
+models/anas_track/
