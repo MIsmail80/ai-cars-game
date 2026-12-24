@@ -553,3 +553,47 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
   #overlay #language { position: absolute; right: 0; top: 8vh; height: 32px; }
   #view { letter-spacing: normal; }
 }
+
+.selector .color-picker { margin: 2.6vh auto; }
+.tracks {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  margin: 0 3% 2.8vh;
+  font: bold clamp(12px, 1vw, 18px) Arial, sans-serif;
+  color: #afb9bd;
+}
+#overlay .tracks button {
+  flex: 1;
+  min-height: clamp(38px, 6vh, 60px);
+  border: 1px solid #48535c;
+  background: #10151b;
+  border-radius: 6px;
+  font-weight: bold;
+}
+#overlay .tracks button::before {
+  content: '';
+  display: block;
+  width: 58%;
+  height: 4px;
+  margin: 0 auto .35em;
+  background: linear-gradient(105deg, #41ffec, #824eff, #ff459d);
+}
+#overlay .tracks [data-track="anas"]::before {
+  background: linear-gradient(105deg,#ff40b7 23%,#ffdf42 23% 43%,#45d989 43% 63%,#bb74ff 63% 82%,#ff7545 82%);
+}
+#overlay .tracks button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #102827;
+}
+#overlay .tracks button:hover { border-color: white; }
+@media (max-height: 680px) {
+  .selector .color-picker { margin: 1.8vh auto; }
+  .tracks { margin-bottom: 1.8vh; }
+  #overlay { overflow-y: auto; touch-action: pan-y; }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 11/10) {
+  .tracks > span { display: none; }
+  #overlay .tracks button { min-height: 32px; }
+}

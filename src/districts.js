@@ -1,7 +1,8 @@
 import { t, onLanguageChange } from './i18n.js';
 import * as THREE from 'three';
-import {scene} from './scene.js';
+import {scene, ground, poles} from './scene.js';
 import {elevation,roadCenterX,roadState,road} from './road.js';
+import { createToyWorld } from './toyWorld.js';
 import {state} from './state.js';
 
 const dummy = new THREE.Object3D();
@@ -43,11 +44,25 @@ const region = document.getElementById('region');
 names.forEach(name => region.add(new Option(t(name), name)));
 onLanguageChange(() => {
   for (const option of region.options) option.textContent = t(option.value);
+  if (last === -2) label.textContent = t('anas');
   if (last >= 0) label.textContent = t(names[last]);
 });
 region.onchange = () => state.region = region.selectedIndex;
-let last = -1;
+let last = -1, toyWorld;
 export function districts() {
+  const toy = roadState.track === 'anas';
+  if (toy !== (last === -2)) {
+    ground.visible = !toy;
+    for (const pole of poles) pole.visible = !toy;
+    if (toy) {
+      toyWorld ??= createToyWorld(scene);
+      for (const mesh of batches) mesh.visible = false;
+      label.textContent = t('anas');
+      last = -2;
+    }
+    toyWorld.group.visible = toy;
+  }
+  if (toy) return toyWorld.update();
   const zone = (state.region + state.level-1)%5;
   if (zone !== last) {
     label.textContent = t(names[zone]);

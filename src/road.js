@@ -2,6 +2,7 @@
 //  Road — curved road geometry, center function, and mesh
 // ============================================================
 
+import { makeTileTexture, bridgeHeight } from './tiles.js';
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH } from './config.js';
 import { gridTex, poles, layoutPoles } from './scene.js';
@@ -10,6 +11,7 @@ import { gridTex, poles, layoutPoles } from './scene.js';
 // Mutable state lives in a single object so other modules can update it
 // without needing ES-module live-binding reassignment.
 export const roadState = {
+  track: 'neon',
   distance: 0,               // total distance traveled this run
   curveAmp: 0,               // current curve amplitude (eased)
   curveTargetAmp: 0,         // where the amplitude is heading
@@ -18,13 +20,24 @@ export const roadState = {
 
 export function roadCenterX(z) {
   const d = roadState.distance - z;
+  if (roadState.track === 'anas') return 9 * Math.sin(d * Math.PI / 150) ** 3;
   return roadState.curveAmp * (
     Math.sin(d * 0.012 + roadState.curvePhase) +
     0.5 * Math.sin(d * 0.005 + roadState.curvePhase * 1.7)
   );
 }
 
-export function resetRoad() {
+let tileTexture;
+export function resetRoad(track = 'neon') {
+  roadState.track = track;
+  const toy = track === 'anas';
+  if (toy) tileTexture ??= makeTileTexture();
+  road.material.map = toy ? tileTexture : roadTex;
+  road.material.map.offset.y = 0;
+  road.material.emissiveMap = toy ? tileTexture : null;
+  road.material.emissive.set(toy ? 0x555555 : 0);
+  road.material.roughness = toy ? .38 : .66;
+  road.material.needsUpdate = true;
   roadState.distance = 0;
   roadState.curvePhase = Math.random() * 100;
   roadState.curveAmp = 0;
@@ -103,7 +116,14 @@ road.receiveShadow = true;
 road.frustumCulled = false;
 
 // Keep the contact patch flat near the player and lift the distant road.
+export function roadPitch(z) {
+  return roadState.track === 'anas' ? Math.atan((elevation(z-2) - elevation(z+2)) / 4) : 0;
+}
+
 export function elevation(z) {
+  if (roadState.track === 'anas') {
+    return bridgeHeight(roadState.distance - z) - bridgeHeight(roadState.distance);
+  }
   const t = THREE.MathUtils.smoothstep(-z, 12, 96);
   return t * (2.7 + 2.5 * Math.sin((roadState.distance-z)*.029));
 }
@@ -129,9 +149,13 @@ updateRoadGeometry();
 // rebuilds the road geometry, and recycles the roadside poles.
 export function updateRoad(move, dt) {
   roadState.distance += move;
+  if (roadState.track === 'anas') {
+    tileTexture.offset.y = -(roadState.distance % 100) / 100;
+    return;
+  }
   gridTex.offset.y -= move / (SEGMENT_LENGTH * 2 / 60);
   // scroll the road texture with the world (uv v maps to world z)
-  roadTex.offset.y = -(roadState.distance / (ROAD_Z_MAX - ROAD_Z_MIN)) * 30;
+  roadTex.offset.y = -roadState.distance * 30 / SEGMENT_LENGTH;
 
   // curve amplitude eases in/out over time for varied road shapes
   if (Math.abs(roadState.curveAmp - roadState.curveTargetAmp) < 0.05) {

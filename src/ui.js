@@ -19,6 +19,21 @@ const gameoverEl = document.getElementById('gameover');
 const pauseBtn = document.getElementById('pauseBtn');
 const pauseOverlay = document.getElementById('pauseOverlay');
 
+const tracks = document.querySelectorAll('[data-track]');
+function selectTrack(id) {
+  for (const button of tracks) {
+    button.setAttribute('aria-pressed', String(button.dataset.track === id));
+  }
+  document.getElementById('region').disabled = id === 'anas';
+}
+for (const button of tracks) {
+  button.onclick = () => {
+    localStorage.setItem('nrTrack', button.dataset.track);
+    selectTrack(button.dataset.track);
+  };
+}
+selectTrack(localStorage.getItem('nrTrack') === 'anas' ? 'anas' : 'neon');
+
 // ---------- Pause ----------
 export function togglePause() {
   if (!state.running) return;
@@ -61,7 +76,7 @@ export function startGame() {
   resetInput();
   state.showroom = false;
   resetState();
-  resetRoad();
+  resetRoad(document.querySelector('[data-track][aria-pressed="true"]').dataset.track);
   resetPlayer();
   clearEnemies();
   clearCollectibles();

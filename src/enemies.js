@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES } from './config.js';
 import { buildCar } from './car.js';
-import { roadCenterX, elevation } from './road.js';
+import { roadCenterX, elevation, roadPitch } from './road.js';
 import { obstacles } from './obstacles.js';
 import { scene, retire } from './scene.js';
 
@@ -84,6 +84,7 @@ export function updateEnemies(move, dt) {
     d.previousZ = z;
     d.previousLaneOffset = previous;
     e.position.z += move - d.speed*dt;
+    e.rotation.x = roadPitch(e.position.z);
     e.position.y = elevation(e.position.z);
     e.position.x = roadCenterX(e.position.z) + d.laneOffset;
     const drift = (d.laneOffset - previous) / dt;

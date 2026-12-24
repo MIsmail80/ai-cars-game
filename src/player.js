@@ -9,7 +9,7 @@ import { buildCar } from './car.js';
 import { scene } from './scene.js';
 import { setUnderGlow } from './daynight.js';
 import { state } from './state.js';
-import { roadCenterX } from './road.js';
+import { roadCenterX, roadPitch } from './road.js';
 import { keys } from './input.js';
 
 // ---------- Customization state ----------
@@ -185,6 +185,7 @@ export function updatePlayer(dt) {
   const turn = Math.atan2(roadCenterX(-5) - roadCenterX(0), 5);
   const steer = THREE.MathUtils.clamp(state.lateralVel * .013, -.23, .23);
   const damp = THREE.MathUtils.damp;
+  player.rotation.x = roadPitch(0);
   player.rotation.y = damp(player.rotation.y, -turn - steer, 14, dt);
   const { shell, wheels, pivots } = vehicle;
   shell.rotation.z = damp(shell.rotation.z, steer * .32 +
