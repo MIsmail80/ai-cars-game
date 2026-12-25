@@ -5,7 +5,8 @@ import { t, onLanguageChange } from './i18n.js';
 
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad, roadState } from './road.js';
-import { resetPlayer, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
+import { activeSuit } from './driverRoom.js';
+import { resetPlayer, setDriverGlow, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
@@ -81,6 +82,7 @@ export function startGame() {
   resetInput();
   state.showroom = false;
   resetState();
+  setDriverGlow(activeSuit().color);
   resetRoad(document.querySelector('[data-track][aria-pressed="true"]').dataset.track);
   resetPlayer();
   clearEnemies();

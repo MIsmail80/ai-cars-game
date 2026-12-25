@@ -53,6 +53,7 @@
       <span class="hud-label" data-i18n="nitro"></span>
       <div class="nitro-bar"><div id="nitroFill" class="nitro-fill"></div></div>
     </div>
+    <div id="raceDriver" class="driver-badge"></div>
   </div>
 
   <div id="hunt" hidden>
@@ -77,6 +78,9 @@
         </button>
         <button class="cut" id="garage" data-label="garage">
           <svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg><span data-i18n="garage"></span>
+        </button>
+        <button id="driversBtn" class="cut" data-title="chooseDriver" aria-haspopup="dialog" aria-controls="driverRoom">
+          <span class="driver-avatar"></span><span data-i18n="drivers"></span>
         </button>
         <select id="language" data-label="language" data-title="language">
           <option value="ar" lang="ar">العربية</option>
@@ -151,9 +155,42 @@
     </dialog>
   </main>
 
+  <dialog id="driverRoom" aria-labelledby="driverTitle">
+    <header>
+      <button id="closeDrivers" data-label="close">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <h2 id="driverTitle" data-i18n="chooseDriver"></h2>
+    </header>
+    <div class="driver-layout">
+      <section aria-labelledby="driversTitle">
+        <h3 id="driversTitle" data-i18n="drivers"></h3>
+        <div id="driverList"></div>
+      </section>
+      <div class="driver-stage">
+        <div class="podium"></div>
+        <canvas id="driverPreview" tabindex="0" aria-describedby="driverHint"></canvas>
+        <span id="driverHint" data-i18n="rotateDriver"></span>
+        <button id="driverZoom" aria-pressed="false" data-label="zoomDriver" data-title="zoomDriver">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg>
+        </button>
+      </div>
+      <section aria-labelledby="suitsTitle">
+        <h3 id="suitsTitle" data-i18n="suits"></h3>
+        <div id="suitList"></div>
+      </section>
+    </div>
+    <footer>
+      <button id="saveDriver"><span data-i18n="confirmDriver"></span>
+        <svg viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>
+      </button>
+    </footer>
+  </dialog>
+
   <div id="gameover" class="overlay hidden">
     <div class="panel">
       <h1 class="title small" data-i18n="gameOver"></h1>
+      <div id="resultDriver" class="driver-badge"></div>
       <p class="damage-summary" data-i18n="damaged"></p>
       <p class="subtitle"><span data-i18n="yourScore"></span> <span id="finalScore">0</span></p>
       <div class="stats">

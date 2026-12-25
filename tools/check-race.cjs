@@ -366,6 +366,33 @@ function checkAnas({lapLength, bridgeHeight, anasCenter, nextEvent, crossTarget,
   console.log('Block Treasure bridges, repeat, rolling balls, pickups, boosts and reset passed');
 }
 
+function checkDrivers({ drivers, loadDriver, selectedSuit }, t) {
+  assert.deepEqual(drivers.map(d => d.id), ['anas', 'maryam']);
+  assert.equal(loadDriver().driver, 'anas');
+  for (const driver of drivers) {
+    assert(t(driver.name));
+    assert.equal(new Set(driver.suits.map(s => s.id)).size, 3);
+    for (const suit of driver.suits) {
+      assert(t(suit.id));
+      assert(fs.existsSync(suit.image), suit.image);
+      const profile = loadDriver();
+      profile.driver = driver.id;
+      profile.outfits[driver.id] = suit.id;
+      localStorage.setItem('nrDriver', JSON.stringify(profile));
+      assert.equal(selectedSuit(loadDriver()), suit);
+    }
+  }
+  assert.equal(selectedSuit(loadDriver(), 'anas').id, 'checker');
+  assert.equal(selectedSuit(loadDriver(), 'maryam').id, 'wings');
+  localStorage.setItem('nrDriver', '{"driver":"unknown","outfits":{"anas":"star","maryam":"wave"}}');
+  assert.equal(selectedSuit(loadDriver()).id, 'bolt');
+  assert.equal(selectedSuit(loadDriver(), 'maryam').id, 'wave');
+  localStorage.setItem('nrDriver', '{');
+  assert.equal(loadDriver().driver, 'anas');
+  storage.delete('nrDriver');
+  console.log('Driver images, independent suit choices and saved data recovery passed');
+}
+
 async function check() {
   const source = fs.readFileSync('src/state.js','utf8');
   const {state,resetState,saveBest} = await import('data:text/javascript,'+encodeURIComponent(source));
@@ -389,6 +416,7 @@ async function check() {
   }
   console.log('Vehicle ids and model paths passed');
   const language = checkLanguages();
+  checkDrivers(await load('src/drivers.js'), language.t);
   checkImpacts(state, resetState, LANES, language.t);
   await checkGarage(vehicles, language);
 }

@@ -48,6 +48,7 @@ const underGlow = new THREE.PointLight(0x00fff0, 1.5, 12);
 underGlow.position.set(0, 0.3, 0);
 player.add(underGlow);
 setUnderGlow(underGlow);
+export function setDriverGlow(color) { underGlow.color.set(color); }
 
 // ---------- GLB model loading ----------
 const brakeGlow = new THREE.PointLight(0xff1424, 0, 4);

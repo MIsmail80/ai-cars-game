@@ -574,10 +574,10 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
   #vehicleStatus { margin: .4em 0; font-size: 12px; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 540px) and (orientation: portrait) {
   #overlay #language { position: absolute; right: 0; top: 8vh; height: 32px; }
-  #view { letter-spacing: normal; }
 }
+@media (max-width: 540px) { #view { letter-spacing: normal; } }
 
 .selector .color-picker { margin: 2.6vh auto; }
 .tracks {
@@ -634,4 +634,280 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
 @media (max-height: 540px) and (min-aspect-ratio: 11/10) {
   .tracks > span { display: none; }
   #overlay .tracks button { min-height: 32px; }
+}
+
+/* Driver selection and in-race identity */
+#overlay #driversBtn {
+  --cut: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  width: auto;
+  padding-inline: 2px 1em;
+  font-size: clamp(14px, 1vw, 18px);
+  background: var(--accent);
+}
+.driver-avatar, .driver-badge::before {
+  content: "";
+  display: block;
+  height: calc(var(--tool) - 3px);
+  aspect-ratio: 1;
+  background: var(--portrait) center 4% / auto 283% no-repeat,
+    linear-gradient(135deg, transparent, color-mix(in srgb, var(--accent) 52%, transparent));
+}
+.driver-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #080b20db;
+  color: white;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 6px;
+  overflow: hidden;
+  font-weight: bold;
+  padding-inline-end: 12px;
+}
+#raceDriver {
+  position: fixed;
+  bottom: 88px;
+  right: calc(24px + var(--tool));
+  height: var(--tool);
+}
+#resultDriver { width: fit-content; margin: 0 auto 10px; }
+
+#driverRoom {
+  --wash: color-mix(in srgb, var(--accent) 27%, transparent);
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0 var(--margin);
+  color: white;
+  background: radial-gradient(ellipse 45% 72% at 50% 51%, var(--wash), transparent),
+    linear-gradient(180deg, #030506 0%, #10151a 71%, #080b0e 71.3%, #020304);
+}
+#driverRoom[open] { display: grid; grid-template-rows: 13% minmax(0,1fr) 16%; }
+#driverRoom::backdrop { background: black; }
+#driverRoom button {
+  color: inherit;
+  letter-spacing: normal;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  transform: none;
+  transition: background .15s, border-color .15s;
+}
+#driverRoom svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#driverRoom header, #driverRoom footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+#driverRoom header { border-bottom: 1px solid #ffffff1c; }
+#driverRoom h2 { font-size: clamp(21px, min(3vw,5vh), 48px); transform: skewX(-8deg); }
+#driverRoom h2::before, #driverRoom h3::before {
+  content: '';
+  display: inline-block;
+  background: var(--mint);
+  height: .74em;
+  width: .16em;
+  box-shadow: .24em 0 #217266;
+  margin-inline-end: .65em;
+  transform: skewX(-10deg);
+}
+#driverRoom #closeDrivers {
+  position: absolute;
+  inset-inline-end: 0;
+  width: var(--tool);
+  height: var(--tool);
+  display: grid;
+  place-items: center;
+  border: 1px solid #565e61;
+}
+.driver-layout {
+  display: grid;
+  grid-template-columns: min(24vw,385px) 1fr min(24vw,385px);
+  max-width: 1620px;
+  width: 100%;
+  margin: auto;
+  height: 100%;
+  min-height: 0;
+}
+.driver-layout section { align-self: center; }
+.driver-layout h3 {
+  font-size: clamp(16px, min(1.6vw,4vh), 28px);
+  margin: 0 .15em .8em;
+}
+#driverList, #suitList { display: grid; gap: clamp(6px,1.6vh,20px); }
+#driverRoom section button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: min(1.2vw,18px);
+  font-weight: 700;
+  font-size: clamp(14px, min(1.55vw,3.7vh), 27px);
+  height: min(16vh,9vw,140px);
+  padding-inline-end: 1em;
+  background: linear-gradient(115deg, #1b222a, #0b0d12);
+  border: 1px solid #3b4349;
+  overflow: hidden;
+  text-align: start;
+}
+#driverRoom section button::before {
+  content: '';
+  height: 100%;
+  width: 40%;
+  flex-shrink: 0;
+  background: var(--portrait) center 3% / auto 252% no-repeat,
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 42%, transparent), transparent);
+}
+#driverRoom #suitList button::before { background-position: center 42%, center; background-size: auto 538%, auto; }
+#driverRoom #suitList button { height: min(13vh,7.5vw,120px); }
+#driverRoom section button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: linear-gradient(100deg, #11161b, color-mix(in srgb, var(--accent) 17%, #11161b));
+}
+#driverRoom section button[aria-pressed="true"]::after {
+  content: '✓';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: #041211;
+  background: var(--accent);
+  padding: .06em .35em;
+  font: 900 .74em Arial;
+}
+#driverRoom :is(section button,#closeDrivers):hover { background-color: #213331; border-color: white; }
+#driverRoom button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.driver-stage {
+  isolation: isolate;
+  position: relative;
+  min-height: 0;
+  background: radial-gradient(ellipse 50% 10% at 50% 92%, var(--wash), transparent);
+}
+.driver-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(107deg, transparent 36%,var(--wash) 36% 38%,transparent 38% 39%,
+    var(--wash) 39% 59%,transparent 59% 60%,var(--wash) 60% 64%,transparent 64%);
+  mask-image: linear-gradient(transparent, #0008 30%, #0008 65%,transparent 92%);
+}
+.podium {
+  position: absolute;
+  width: min(82%, 62vh);
+  height: 11%;
+  bottom: 4.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #000d 12%, #10141877 46%, var(--wash) 70%);
+  border: 1px solid var(--accent);
+  box-shadow: 0 3px 0 #010203, 0 5px 0 var(--wash), inset 0 0 24px var(--wash);
+}
+#driverPreview {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 3px 5px #0008);
+}
+#driverPreview:active { cursor: grabbing; }
+#driverPreview:focus-visible { outline: 1px solid var(--accent); }
+#driverRoom #driverZoom {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 42px;
+  height: 42px;
+}
+#driverHint {
+  position: absolute;
+  bottom: -.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(11px,1.6vh,16px);
+  white-space: nowrap;
+  pointer-events: none;
+  color: #d9e6ea;
+  text-shadow: 0 1px 3px black;
+}
+#driverHint::before { content: '↔'; margin-inline-end: .45em; color: var(--accent); }
+.driver-stage:has([aria-pressed=true]) .podium { display: none; }
+.driver-stage:has([aria-pressed=true]) canvas { mask-image: linear-gradient(black 84%,transparent); }
+#driverZoom[aria-pressed=true] .plus { display: none; }
+#driverRoom #saveDriver {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  width: clamp(220px,26vw,450px);
+  height: clamp(40px,8vh,84px);
+  font-size: clamp(18px, min(1.9vw,4vh), 35px);
+  font-weight: 900;
+  color: #050607;
+  background: white;
+  box-shadow: -5px 0 black,-10px 0 var(--mint);
+  transform: skewX(-15deg);
+}
+#driverRoom #saveDriver > * { transform: skewX(15deg); }
+#driverRoom #saveDriver:hover { background: var(--mint); }
+#driverRoom #saveDriver:focus-visible { outline-color: var(--mint); outline-offset: 4px; }
+@media (max-width: 700px) {
+  #overlay #driversBtn { padding-inline: 1px; gap: 0; }
+  #driversBtn span:last-child { display: none; }
+  .balance { margin-right: 0; }
+  #raceDriver { bottom: 81px; font-size: 14px; }
+  body.playing #muteBtn { bottom: 81px; }
+}
+@media (max-width: 540px) and (orientation: landscape) {
+  .brand { width: 16vw; font-size: 1.4vw; }
+  .menu-head nav { gap: 3px; }
+  .balance { font-size: 13px; gap: .2em; }
+}
+@media (max-width: 355px) {
+  .menu-head { --tool: 34px; }
+  .menu-head nav { margin-right: 43px; }
+  .brand { width: 20vw; font-size: 1.7vw; }
+}
+@media (max-aspect-ratio: 9/10), (max-width: 540px) and (orientation: portrait) {
+  #driverRoom[open] { grid-template-rows: 10% minmax(0,1fr) 12%; }
+  .driver-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0,1fr) auto; }
+  .driver-layout h3 { display: none; }
+  #driverList, #suitList { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2vw; }
+  #driverList { padding-top: 1.2vh; }
+  #driverRoom section button { height: min(9vh,17vw); gap: 2vw; font-size: clamp(15px,4vw,23px); }
+  #driverRoom #suitList button {
+    height: min(13vh,24vw);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0;
+    text-align: center;
+    padding: 0 0 .28em;
+    font-size: clamp(12px,3.4vw,19px);
+  }
+  #driverRoom #suitList button::before { width: 100%; height: calc(100% - 1.85em); }
+  .driver-stage { margin: 1vh 0; }
+  #driverRoom #saveDriver { width: 75%; height: 7vh; }
+}
+@media (max-height: 430px) {
+  #driverHint { bottom: -2%; }
+}
+@media (max-width: 630px) and (min-aspect-ratio: 11/10) {
+  #driverRoom #suitList button { height: clamp(42px, 14vh, 54px); font-size: 12px; line-height: 1.2; }
+  #driverRoom section button { padding-inline-end: .7em; }
+  #driverZoom svg { width: 16px; bottom: 5%; inset-inline-end: 2%; }
 }
