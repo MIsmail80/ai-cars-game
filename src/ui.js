@@ -17,6 +17,7 @@ import { resetDayTime, getTimeMode, setTimeMode, updateDayNight, updateSceneColo
 import { formatTime, toKmh, resetHud, setHudVisible } from './hud.js';
 import { setTogglePause, setToggleMute, clearKeys } from './input.js';
 import { getQuality, setQuality } from './postfx.js';
+import { gpuName, integratedGpu } from './scene.js';
 import { t, languages, getLang, setLang } from './i18n.js';
 import { Sound } from '../sound.js';
 
@@ -245,6 +246,8 @@ glossBtn.addEventListener('click', () => { setCarGloss(carGloss ? 0 : 1); refres
 qualityBtn.addEventListener('click', () => { setQuality(getQuality() === 'high' ? 'low' : 'high'); refreshPickers(); });
 
 // ---------- Initial display ----------
+$('gpuName').textContent = gpuName;
+$('gpuHint').classList.toggle('hidden', !integratedGpu);
 refreshBest();
 refreshPickers();
 refreshCar();

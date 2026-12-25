@@ -10,6 +10,20 @@ import { trackWorld } from './tracks.js';
 export const canvas = document.getElementById('game');
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
+
+// ---------- Graphics card ----------
+// Windows browsers ignore powerPreference on two-GPU laptops, and a page cannot
+// switch cards itself: play.bat does it, and the settings panel shows the result.
+export const gpuName = (() => {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const raw = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  // "ANGLE (NVIDIA, NVIDIA GeForce RTX 4050 Laptop GPU (0x28E1) Direct3D11 ..." → the card alone
+  const card = raw.match(/^ANGLE \([^,]+, (.+)$/)?.[1] ?? raw;
+  return card.replace(/ \(0x.*| Direct3D.*/, '').replace(/\((R|TM)\)/g, '');
+})();
+export const integratedGpu = navigator.userAgent.includes('Windows') && /Intel(?!.*Arc)|Radeon.*Graphics/.test(gpuName);
+
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

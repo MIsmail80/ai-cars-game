@@ -291,6 +291,8 @@ kbd {
 
 .credits { margin-top: 16px; font-size: 12px; color: var(--muted); }
 .credits a { color: inherit; }
+.gpu { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--muted); text-align: start; }
+.gpu b { color: var(--text); }
 
 /* chamfered square button: the outer shape is the border, ::before the fill */
 .cut, .cut::before { clip-path: polygon(var(--c1) 0, 100% 0, 100% calc(100% - var(--c1)), calc(100% - var(--c1)) 100%, 0 100%, 0 var(--c1)); }

@@ -7,10 +7,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { openGame } = require('./launch.js');
 
 const portArg = process.argv.indexOf('--port');
 const PORT = portArg !== -1 ? Number(process.argv[portArg + 1])
   : (process.env.PORT ? Number(process.env.PORT) : 8000);
+const PLAY = process.argv.includes('--play'); // also open the game window (play.bat)
 const ROOT = __dirname;
 
 const MIME = {
@@ -170,8 +172,23 @@ function broadcast(message, except) {
   }
 }
 
-server.on('error', (err) => {
+// Is the port taken by this game's own server?
+async function alreadyRunning() {
+  try {
+    const res = await fetch(`http://localhost:${PORT}/`, { signal: AbortSignal.timeout(3000) });
+    return (await res.text()).includes('<title>Night Racer');
+  } catch {
+    return false;
+  }
+}
+
+server.on('error', async (err) => {
   if (err.code === 'EADDRINUSE') {
+    if (PLAY && await alreadyRunning()) {
+      console.log('The server is already running, opening the game.');
+      openGame(`http://localhost:${PORT}/`);
+      return;
+    }
     console.error(`Port ${PORT} is already in use — another server instance may be running.`);
     console.error(`Close it, or run with a different port:  serve-node.bat --port 8080`);
   } else {
@@ -191,4 +208,5 @@ server.listen(PORT, () => {
     }
   }
   console.log(`  WebSocket: ws://<host>:${PORT}/ws`);
+  if (PLAY) openGame(`http://localhost:${PORT}/`);
 });
