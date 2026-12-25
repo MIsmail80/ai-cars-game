@@ -92,11 +92,14 @@ function checkLanguages() {
   }
   assert.equal(document.documentElement.dir, 'rtl');
   assert.equal(t('garage'), 'الجراج');
+  assert.equal(t('maryam'), 'تراك مريم 🚀 صاروخ الحلوى');
+  assert(!html.includes('data-track="candy"'));
   assert.equal(t('buy', { coins: 10 }), 'شراء مقابل 10 عملات');
   for (const key of labels) assert(t(key), key);
   select('en');
   assert.equal(document.documentElement.dir, 'ltr');
   assert.equal(t('garage'), 'Garage');
+  assert.equal(t('maryam'), 'Maryam Track 🚀 Candy Rocket');
   for (const key of labels) assert(t(key) && !/\p{Script=Arabic}/u.test(t(key)), key);
   assert.equal(localStorage.getItem('nrLanguage'), 'en');
   console.log('Arabic default, English labels and text direction passed');
@@ -279,6 +282,44 @@ async function checkGarage(vehicles, language) {
   assert.equal(saved().car, 0, 'wrap to Toyota');
   console.log('Garage preview, unlock, saved selection and wraparound passed');
 }
+function checkCandyPath({candyPoint, period, runs, ramp}) {
+  assert(period > 880);
+  assert.equal(runs.length, 4);
+  const near = (a,b) => assert(Math.abs(a-b) < 1e-5, a+' != '+b);
+  const depth = runs.reduce((sum,r) => sum+r.length, 0);
+  let jumps = 0, previous = candyPoint(-1);
+  for (let d=0; d<=period; d++) {
+    const p = candyPoint(d), next = candyPoint(d+period);
+    near(p.x,next.x);
+    near(p.y,next.y);
+    near(p.z-depth,next.z);
+    assert(Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z)<1.25, 'path discontinuity at '+d);
+    if (p.airborne && !previous.airborne) jumps++;
+    previous = p;
+  }
+  assert.equal(jumps,3);
+  for (const run of runs) {
+    const top = candyPoint(run.start+run.length+run.loop/2);
+    near(top.angle, Math.PI);
+    near(top.y,run.loop/Math.PI);
+    if (!run.gap) continue;
+    const [start,end] = run.gap.map(s=>s+run.start);
+    const peak = candyPoint((start+end)/2);
+    assert(peak.airborne && peak.y > candyPoint(start).y);
+    near(peak.angle,0);
+    for (const edge of [start-ramp,start,end,end+ramp]) {
+      const before = candyPoint(edge-1e-6), after = candyPoint(edge+1e-6);
+      near(before.y,after.y);
+      near(before.angle,after.angle);
+    }
+    for (let d=start-ramp; d<=end+ramp; d++) {
+      assert(candyPoint(d).launchZone);
+      assert.equal(candyPoint(d).airborne,d>start && d<end);
+    }
+  }
+  console.log('Candy Rocket loops, jumps, obstacle exclusion zones and continuous repeat passed');
+}
+
 async function check() {
   const source = fs.readFileSync('src/state.js','utf8');
   const {state,resetState,saveBest} = await import('data:text/javascript,'+encodeURIComponent(source));
@@ -292,6 +333,7 @@ async function check() {
   console.log('Module syntax, best records and race reset passed');
   const load = file => import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(file,'utf8')));
   const { LANES } = await load('src/config.js');
+  checkCandyPath(await load('src/candyPath.js'));
   checkSteering(state, LANES);
   const { vehicles } = await load('src/vehicles.js');
   assert.equal(new Set(vehicles.map(v => v.id)).size, vehicles.length);

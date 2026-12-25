@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z } from './config.js';
-import { roadCenterX, elevation } from './road.js';
+import { roadCenterX, elevation, roadState } from './road.js';
 import { scene, retire } from './scene.js';
 
 export const obstacles = [];
@@ -47,8 +47,10 @@ function buildOilSlick() {
   return group;
 }
 
-export function spawnObstacle(traffic = []) {
+export function spawnObstacle(traffic = [], move = 0) {
   const z = SPAWN_Z - Math.random() * 40;
+  // The road has already advanced. The new obstacle will move this step too.
+  if (roadState.path?.(roadState.distance-z-move).launchZone) return;
   const nearby = traffic.filter(e => Math.abs(e.position.z-z) < 38);
   if (nearby.length >= 2) return;
   const lane = LANES[Math.floor(Math.random() * LANES.length)];

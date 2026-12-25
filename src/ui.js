@@ -32,7 +32,11 @@ for (const button of tracks) {
     selectTrack(button.dataset.track);
   };
 }
-const savedTrack = localStorage.getItem('nrTrack');
+let savedTrack = localStorage.getItem('nrTrack');
+if (savedTrack === 'candy') {
+  savedTrack = 'maryam';
+  localStorage.setItem('nrTrack', savedTrack);
+}
 selectTrack([...tracks].some(b => b.dataset.track === savedTrack) ? savedTrack : 'neon');
 
 // ---------- Pause ----------

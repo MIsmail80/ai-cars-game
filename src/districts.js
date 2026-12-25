@@ -1,8 +1,8 @@
 import { t, onLanguageChange } from './i18n.js';
 import * as THREE from 'three';
-import {scene, ground, poles, stars, sun} from './scene.js';
+import {scene, ground, poles, stars, sun, mountainMat} from './scene.js';
 import {elevation,roadCenterX,roadState,road} from './road.js';
-import { createMaryamWorld, loopPoint } from './maryam.js';
+import { createMaryamWorld } from './maryam.js';
 import { createToyWorld } from './toyWorld.js';
 import {state} from './state.js';
 
@@ -51,24 +51,29 @@ onLanguageChange(() => {
 region.onchange = () => state.region = region.selectedIndex;
 let last = -1, activeTrack;
 const worlds = {};
+const builders = { anas: createToyWorld, maryam: createMaryamWorld };
 export function districts() {
   const { track } = roadState;
   if (track !== activeTrack) {
     if (worlds[activeTrack]) worlds[activeTrack].group.visible = false;
     activeTrack = track;
     stars.rotation.x = 0;
-    sun.visible = track !== 'maryam';
+    sun.visible = !roadState.path;
+    mountainMat.visible = !roadState.path;
     ground.visible = track === 'neon';
     for (const pole of poles) pole.visible = ground.visible;
     if (track !== 'neon') {
-      worlds[track] ??= track === 'anas' ? createToyWorld(scene) : createMaryamWorld(scene);
+      worlds[track] ??= builders[track](scene);
       worlds[track].group.visible = true;
       for (const mesh of batches) mesh.visible = false;
       label.textContent = t(track);
       last = -2;
     }
   }
-  if (track === 'maryam') stars.rotation.x = -loopPoint(roadState.distance).angle;
+  if (roadState.path) {
+    const p = roadState.path(roadState.distance);
+    stars.rotation.x = -p.frameAngle;
+  }
   if (worlds[track]) return worlds[track].update(roadState.distance);
   const zone = (state.region + state.level-1)%5;
   if (zone !== last) {

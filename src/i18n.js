@@ -13,7 +13,7 @@ const messages = {
   choose: { ar: "اختر سيارتك", en: "Choose your car" },
   track: { ar: "المضمار", en: "Track" },
   highway: { ar: "طريق النيون", en: "Neon Highway" },
-  maryam: { ar: "مضمار مريم", en: "Maryam Track" },
+  maryam: { ar: "تراك مريم 🚀 صاروخ الحلوى", en: "Maryam Track 🚀 Candy Rocket" },
   anas: { ar: "مضمار أنس", en: "Anas Track" },
   start: { ar: "ابدأ السباق", en: "Start race" },
   settings: { ar: "إعدادات السباق", en: "Race settings" },

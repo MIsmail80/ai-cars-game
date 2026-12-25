@@ -11,7 +11,7 @@ import { state } from './state.js';
 import { renderFrame } from './effects.js';
 import { renderLoopTraffic } from './maryam.js';
 import { roadState, updateRoadGeometry, updateRoad, updateScenery } from './road.js';
-import { updatePlayer } from './player.js';
+import { player, updatePlayer } from './player.js';
 import { updateCamera, updateCrashShake } from './camera.js';
 import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
 import { obstacles, spawnObstacle, updateObstacles } from './obstacles.js';
@@ -25,7 +25,7 @@ import { Sound } from '../sound.js';
 const clock = new THREE.Clock();
 
 // ---------- Spawning ----------
-function handleSpawning(dt) {
+function handleSpawning(dt, move) {
   // enemies — interval shrinks with elapsed time
   state.spawnTimer += dt;
   const interval = Math.max(0.55, state.spawnInterval - state.elapsed * 0.008);
@@ -41,7 +41,7 @@ function handleSpawning(dt) {
   const obstacleInterval = Math.max(2.2, 5 - state.elapsed * 0.02);
   if (state.obstacleTimer >= obstacleInterval) {
     state.obstacleTimer = 0;
-    spawnObstacle(enemies);
+    spawnObstacle(enemies, move);
   }
 
   // collectibles
@@ -79,7 +79,7 @@ function update(dt) {
   updateRoad(move, dt);
 
   // spawning + entity updates
-  handleSpawning(dt);
+  handleSpawning(dt, move);
   const passed = updateEnemies(move, dt);
   for (let n = 0; n < passed; n++) {
     // an enemy passed the player
@@ -148,8 +148,8 @@ function animate() {
   districts();
   updateCamera(dt);
   updateCrashShake(dt);
-  if (roadState.track === 'maryam') {
-    renderLoopTraffic(roadState.distance, [...enemies, ...obstacles, ...collectibles], () => renderFrame(dt));
+  if (roadState.path) {
+    renderLoopTraffic(roadState.distance, [player, ...enemies, ...obstacles, ...collectibles], () => renderFrame(dt));
   } else renderFrame(dt);
 }
 

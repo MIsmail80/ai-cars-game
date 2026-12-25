@@ -2,7 +2,7 @@
 //  Road — curved road geometry, center function, and mesh
 // ============================================================
 
-import { loopPoint } from './maryam.js';
+import { candyPoint } from './candyPath.js';
 import { makeTileTexture, bridgeHeight } from './tiles.js';
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH } from './config.js';
@@ -13,6 +13,7 @@ import { gridTex, poles, layoutPoles } from './scene.js';
 // without needing ES-module live-binding reassignment.
 export const roadState = {
   track: 'neon',
+  path: null,                // 3D stunt tracks project the linear simulation at draw time
   distance: 0,               // total distance traveled this run
   curveAmp: 0,               // current curve amplitude (eased)
   curveTargetAmp: 0,         // where the amplitude is heading
@@ -21,7 +22,7 @@ export const roadState = {
 
 export function roadCenterX(z) {
   const d = roadState.distance - z;
-  if (roadState.track === 'maryam') return loopPoint(d).x;
+  if (roadState.path) return roadState.path(d).x;
   if (roadState.track === 'anas') return 9 * Math.sin(d * Math.PI / 150) ** 3;
   return roadState.curveAmp * (
     Math.sin(d * 0.012 + roadState.curvePhase) +
@@ -32,7 +33,8 @@ export function roadCenterX(z) {
 let tileTexture;
 export function resetRoad(track = 'neon') {
   roadState.track = track;
-  road.visible = track !== 'maryam';
+  roadState.path = track === 'maryam' ? candyPoint : null;
+  road.visible = !roadState.path;
   const toy = track === 'anas';
   if (toy) tileTexture ??= makeTileTexture();
   road.material.map = toy ? tileTexture : roadTex;
@@ -124,7 +126,7 @@ export function roadPitch(z) {
 }
 
 export function elevation(z) {
-  if (roadState.track === 'maryam') return 0;
+  if (roadState.path) return 0;
   if (roadState.track === 'anas') {
     return bridgeHeight(roadState.distance - z) - bridgeHeight(roadState.distance);
   }
@@ -154,7 +156,7 @@ updateRoadGeometry();
 // rebuilds the road geometry, and recycles the roadside poles.
 export function updateRoad(move, dt) {
   roadState.distance += move;
-  if (roadState.track === 'maryam') return;
+  if (roadState.path) return;
   if (roadState.track === 'anas') {
     tileTexture.offset.y = -(roadState.distance % 100) / 100;
     return;
