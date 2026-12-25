@@ -427,7 +427,7 @@ body.playing #muteBtn { top: auto; bottom: 88px; right: 16px; }
 }
 .carousel { display: flex; align-items: center; justify-content: space-between; }
 #overlay .carousel .cut { --tool: clamp(44px, 3.85vw, 76px); font-size: clamp(17px, 1.3vw, 28px); flex: none; }
-.identity { min-width: 0; max-width: 65%; text-align: center; font-family: Arial, sans-serif; text-transform: uppercase; }
+.identity { container-type: inline-size; min-width: 0; width: 65%; text-align: center; font-family: Arial, sans-serif; text-transform: uppercase; }
 #make {
   color: var(--mint);
   font-size: clamp(13px, 1.15vw, 23px);
@@ -542,7 +542,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
   #overlay h1 { top: 11%; font-size: clamp(21px, 3.5vw, 30px); }
   #stage { inset: 16% 2% 45%; }
   .selector { top: 58%; left: 50%; transform: translateX(-50%); width: min(86%, 490px); }
-  #modelName { font-size: min(11vw, 6.5vh, calc(var(--fit) * 2.3)); }
+  #modelName { font-size: min(11vw, 6.5vh, var(--fit)); }
   .color-picker { margin: 3.6vh 0 4vh; gap: 3vw; }
   #overlay .color-swatch { width: clamp(21px, 4vw, 30px); }
   #overlay .action button { height: 8vh; font-size: 22px; }

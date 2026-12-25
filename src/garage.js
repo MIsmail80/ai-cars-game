@@ -66,7 +66,7 @@ async function browse(step) {
   document.querySelector('#make').textContent = entry.make;
   const name = document.querySelector('#modelName');
   name.textContent = entry.name;
-  name.style.setProperty('--fit', (31 / entry.name.length) + 'vw');
+  name.style.setProperty('--fit', (122 / entry.name.length) + 'cqw');
   document.querySelector('#current').textContent = number(index + 1);
   race.hidden = !unlocked;
   buy.hidden = unlocked;

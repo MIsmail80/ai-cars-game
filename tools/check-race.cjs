@@ -279,15 +279,17 @@ async function checkGarage(vehicles, language) {
   });
   await Promise.resolve();
   assert.equal(dom['#startBtn'].disabled, false);
-  await dom['#next'].onclick();
-  assert.equal(dom['#modelName'].textContent, 'Pop Moto');
-  assert.equal(dom['#startBtn'].hidden, false);
-  assert.equal(dom['#startBtn'].disabled, false);
-  assert.equal(dom['#buyBtn'].hidden, true);
-  assert.deepEqual(saved(), {...profile, car:3}, 'free motorcycle selected without spending coins');
+  for (const [car, name] of [[3, 'Pop Moto'], [4, 'Bolt 77'], [5, 'Flash 54'], [6, 'Shadow']]) {
+    await dom['#next'].onclick();
+    assert.equal(dom['#modelName'].textContent, name);
+    assert.equal(dom['#startBtn'].hidden, false);
+    assert.equal(dom['#startBtn'].disabled, false);
+    assert.equal(dom['#buyBtn'].hidden, true);
+    assert.deepEqual(saved(), {...profile, car}, name + ' selected without spending coins');
+  }
   await dom['#next'].onclick();
   assert.equal(dom['#startBtn'].hidden, true);
-  assert.deepEqual(saved(), {...profile, car:3}, 'preview does not spend or equip');
+  assert.deepEqual(saved(), {...profile, car:6}, 'preview does not spend or equip');
   assert.equal(dom['#buyBtn'].disabled, false);
   dom['#buyBtn'].onclick();
   await Promise.resolve();
@@ -433,9 +435,15 @@ async function check() {
   const { vehicles } = await load('src/vehicles.js');
   assert.equal(new Set(vehicles.map(v => v.id)).size, vehicles.length);
   for (const entry of vehicles) {
-    if (entry.file) assert(fs.existsSync(entry.file), entry.file);
+    if (!entry.file) continue;
+    const glb = fs.readFileSync(entry.file);
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF', entry.file);
+    assert.equal(glb.readUInt32LE(8), glb.length, entry.file);
+    const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+    const wheels = model.nodes.filter(node => model.meshes[node.mesh] && /^Wheel\d+$/i.test(node.name));
+    assert.equal(wheels.length, entry.motorcycle ? 2 : 4, entry.name + ' wheel count');
   }
-  console.log('Vehicle ids and model paths passed');
+  console.log('Vehicle ids, GLB files and wheel counts passed');
   const language = checkLanguages();
   checkDrivers(await load('src/drivers.js'), language.t);
   checkImpacts(state, resetState, LANES, language.t);
