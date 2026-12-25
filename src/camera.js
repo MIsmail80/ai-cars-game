@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { camera, renderer } from './scene.js';
-import { roadCenterX, roadPitch } from './road.js';
+import { loopPoint } from './maryam.js';
+import { roadState, roadCenterX, roadPitch } from './road.js';
 import { player } from './player.js';
 import { state } from './state.js';
 
@@ -26,7 +27,14 @@ export function updateCamera(dt) {
   camera.position.y += Math.sin(state.elapsed * 13) * speed * .014;
   const slope = Math.tan(roadPitch(0));
   camera.position.y -= camera.position.z * slope;
-  camera.lookAt(roadCenterX(-19) + (hood ? state.offset : follow * .4), .72 + 19 * slope, -19);
+  let lift = 0;
+  if (roadState.track === 'maryam') {
+    const d = roadState.distance;
+    const a = loopPoint(d).angle;
+    const ahead = loopPoint(d+22).angle;
+    lift = 2.4 * Math.min(1, ((ahead-a+Math.PI*2) % (Math.PI*2)) * 2);
+  }
+  camera.lookAt(roadCenterX(-19) + (hood ? state.offset : follow * .4), .72 + 19 * slope + lift, -19);
   roll = damp(roll, -.0016 * state.lateralVel, 7, dt);
   camera.rotateZ(roll);
   camera.fov = damp(camera.fov, state.nitroActive ? 84 : 60 + 16 * speed, 5, dt);

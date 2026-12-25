@@ -24,3 +24,12 @@ $RECYCLE.BIN/
 # Logs & temp files
 *.log
 *.tmp
+
+# Local model assets
+/models/Anas/
+/models/car1/
+/models/car2/
+/models/car3/
+/models/Maryam/
+/models/Maryam_track/
+/models/motorcycle/

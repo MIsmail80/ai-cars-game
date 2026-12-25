@@ -2,6 +2,7 @@
 //  Road — curved road geometry, center function, and mesh
 // ============================================================
 
+import { loopPoint } from './maryam.js';
 import { makeTileTexture, bridgeHeight } from './tiles.js';
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH } from './config.js';
@@ -20,6 +21,7 @@ export const roadState = {
 
 export function roadCenterX(z) {
   const d = roadState.distance - z;
+  if (roadState.track === 'maryam') return loopPoint(d).x;
   if (roadState.track === 'anas') return 9 * Math.sin(d * Math.PI / 150) ** 3;
   return roadState.curveAmp * (
     Math.sin(d * 0.012 + roadState.curvePhase) +
@@ -30,6 +32,7 @@ export function roadCenterX(z) {
 let tileTexture;
 export function resetRoad(track = 'neon') {
   roadState.track = track;
+  road.visible = track !== 'maryam';
   const toy = track === 'anas';
   if (toy) tileTexture ??= makeTileTexture();
   road.material.map = toy ? tileTexture : roadTex;
@@ -121,6 +124,7 @@ export function roadPitch(z) {
 }
 
 export function elevation(z) {
+  if (roadState.track === 'maryam') return 0;
   if (roadState.track === 'anas') {
     return bridgeHeight(roadState.distance - z) - bridgeHeight(roadState.distance);
   }
@@ -129,6 +133,7 @@ export function elevation(z) {
 }
 
 export function updateRoadGeometry() {
+  if (!road.visible) return;
   const pos = roadGeo.attributes.position;
   const rowLen = (ROAD_Z_MAX - ROAD_Z_MIN) / ROAD_ROWS;
   for (let i = 0; i <= ROAD_ROWS; i++) {
@@ -149,6 +154,7 @@ updateRoadGeometry();
 // rebuilds the road geometry, and recycles the roadside poles.
 export function updateRoad(move, dt) {
   roadState.distance += move;
+  if (roadState.track === 'maryam') return;
   if (roadState.track === 'anas') {
     tileTexture.offset.y = -(roadState.distance % 100) / 100;
     return;

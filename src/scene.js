@@ -9,8 +9,15 @@ import { road, roadCenterX, elevation } from './road.js';
 
 // ---------- Renderer ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const gl = renderer.getContext();
+const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const gpu = debugInfo && gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+if (gpu) {
+  const label = document.getElementById('gpuName');
+  label.title = gpu;
+  label.textContent = gpu.replace(/^ANGLE [(][^,]+, /, '').split(/ [(]0x| Direct3D|, D3D/)[0];
+}
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -25,14 +32,37 @@ studio.dispose();
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const quality = document.getElementById('quality');
-quality.selectedIndex = Number(localStorage.getItem('nrQuality') ?? 1);
-quality.onchange = () => {
+quality.selectedIndex = Number(localStorage.getItem('nrQuality') ?? 3);
+let scale = 1, elapsed = 0, frames = 0;
+function applyQuality() {
   const i = quality.selectedIndex;
-  localStorage.setItem('nrQuality', i);
   renderer.shadowMap.enabled = i > 0;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][i]));
+  const autoRatio = Math.min(devicePixelRatio, 2, Math.sqrt(3700000 / (innerWidth * innerHeight)));
+  renderer.setPixelRatio(i === 3 ? autoRatio * scale : Math.min(devicePixelRatio,[1,1.5,2][i]));
+}
+quality.onchange = () => {
+  localStorage.setItem('nrQuality', quality.selectedIndex);
+  scale = 1;
+  elapsed = frames = 0;
+  applyQuality();
 };
-quality.onchange();
+applyQuality();
+window.addEventListener('resize', applyQuality);
+
+// Allow headroom between thresholds so the resolution stays stable near 60 fps.
+export function adaptResolution(dt) {
+  if (quality.selectedIndex !== 3 || document.hidden) return;
+  elapsed += dt;
+  frames++;
+  if (elapsed < 2) return;
+  const fps = frames / elapsed;
+  elapsed = frames = 0;
+  const next = THREE.MathUtils.clamp(scale + (fps < 49 ? -.1 : fps > 58 ? .05 : 0), .7, 1);
+  if (Math.abs(next-scale) > .001) {
+    scale = next;
+    applyQuality();
+  }
+}
 scene.background = new THREE.Color(0x0a0220);
 scene.fog = new THREE.Fog(0x0a0220, 60, 240);
 

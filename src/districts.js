@@ -1,7 +1,8 @@
 import { t, onLanguageChange } from './i18n.js';
 import * as THREE from 'three';
-import {scene, ground, poles} from './scene.js';
+import {scene, ground, poles, stars, sun} from './scene.js';
 import {elevation,roadCenterX,roadState,road} from './road.js';
+import { createMaryamWorld, loopPoint } from './maryam.js';
 import { createToyWorld } from './toyWorld.js';
 import {state} from './state.js';
 
@@ -44,25 +45,31 @@ const region = document.getElementById('region');
 names.forEach(name => region.add(new Option(t(name), name)));
 onLanguageChange(() => {
   for (const option of region.options) option.textContent = t(option.value);
-  if (last === -2) label.textContent = t('anas');
+  if (last === -2) label.textContent = t(activeTrack);
   if (last >= 0) label.textContent = t(names[last]);
 });
 region.onchange = () => state.region = region.selectedIndex;
-let last = -1, toyWorld;
+let last = -1, activeTrack;
+const worlds = {};
 export function districts() {
-  const toy = roadState.track === 'anas';
-  if (toy !== (last === -2)) {
-    ground.visible = !toy;
-    for (const pole of poles) pole.visible = !toy;
-    if (toy) {
-      toyWorld ??= createToyWorld(scene);
+  const { track } = roadState;
+  if (track !== activeTrack) {
+    if (worlds[activeTrack]) worlds[activeTrack].group.visible = false;
+    activeTrack = track;
+    stars.rotation.x = 0;
+    sun.visible = track !== 'maryam';
+    ground.visible = track === 'neon';
+    for (const pole of poles) pole.visible = ground.visible;
+    if (track !== 'neon') {
+      worlds[track] ??= track === 'anas' ? createToyWorld(scene) : createMaryamWorld(scene);
+      worlds[track].group.visible = true;
       for (const mesh of batches) mesh.visible = false;
-      label.textContent = t('anas');
+      label.textContent = t(track);
       last = -2;
     }
-    toyWorld.group.visible = toy;
   }
-  if (toy) return toyWorld.update();
+  if (track === 'maryam') stars.rotation.x = -loopPoint(roadState.distance).angle;
+  if (worlds[track]) return worlds[track].update(roadState.distance);
   const zone = (state.region + state.level-1)%5;
   if (zone !== last) {
     label.textContent = t(names[zone]);

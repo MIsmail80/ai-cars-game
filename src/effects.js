@@ -1,6 +1,6 @@
 import { player } from './player.js';
 import * as THREE from 'three';
-import {scene, camera, renderer} from './scene.js';
+import {scene, camera, renderer, adaptResolution} from './scene.js';
 import {state} from './state.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -8,10 +8,11 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
-let composer, blur;
+let composer, blur, composerRatio;
 const quality = document.getElementById('quality');
 function setup() {
   composer = new EffectComposer(renderer);
+  composerRatio = renderer.getPixelRatio();
   composer.addPass(new RenderPass(scene,camera));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), .23, .21, .93));
   blur = new ShaderPass({
@@ -37,6 +38,7 @@ const burst = new THREE.Points(sparks,new THREE.PointsMaterial({color:0xffb444,s
 burst.frustumCulled = false;
 scene.add(burst);
 export function renderFrame(dt) {
+  if (state.running && !state.paused) adaptResolution(dt);
   burst.visible = state.shake > 0;
   if (burst.visible) {
     const t = (1-state.shake)*.5;
@@ -47,6 +49,11 @@ export function renderFrame(dt) {
   }
   if (quality.selectedIndex !== 2) return renderer.render(scene,camera);
   if (!composer) setup();
-  blur.uniforms.amount.value = state.nitroActive ? .019 : .004*state.speed/85;
+  if (composerRatio !== renderer.getPixelRatio()) {
+    composerRatio = renderer.getPixelRatio();
+    composer.setPixelRatio(composerRatio);
+  }
+  blur.enabled = state.nitroActive;
+  blur.uniforms.amount.value = .015;
   composer.render(dt);
 }

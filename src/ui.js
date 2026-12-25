@@ -24,7 +24,7 @@ function selectTrack(id) {
   for (const button of tracks) {
     button.setAttribute('aria-pressed', String(button.dataset.track === id));
   }
-  document.getElementById('region').disabled = id === 'anas';
+  document.getElementById('region').disabled = id !== 'neon';
 }
 for (const button of tracks) {
   button.onclick = () => {
@@ -32,7 +32,8 @@ for (const button of tracks) {
     selectTrack(button.dataset.track);
   };
 }
-selectTrack(localStorage.getItem('nrTrack') === 'anas' ? 'anas' : 'neon');
+const savedTrack = localStorage.getItem('nrTrack');
+selectTrack([...tracks].some(b => b.dataset.track === savedTrack) ? savedTrack : 'neon');
 
 // ---------- Pause ----------
 export function togglePause() {

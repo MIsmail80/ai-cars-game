@@ -12,6 +12,28 @@ const portArg = process.argv.indexOf('--port');
 const PORT = portArg !== -1 ? Number(process.argv[portArg + 1])
   : (process.env.PORT ? Number(process.env.PORT) : 8000);
 const ROOT = __dirname;
+const play = process.argv.includes('--play');
+const instance = crypto.createHash('sha256').update(ROOT).digest('hex');
+
+function openGame(port) {
+  const { spawn } = require('node:child_process');
+  const url = 'http://127.0.0.1:' + port + '/';
+  const env = process.env;
+  const roots = [env.LOCALAPPDATA, env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean);
+  const browser = ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe']
+    .flatMap(exe => roots.map(root => path.join(root, exe))).find(exe => fs.existsSync(exe));
+  console.log('Opening Night Racer at ' + url);
+  // A dedicated profile prevents a running Chrome session from ignoring GPU flags.
+  const args = browser ? [
+    '--user-data-dir=' + path.join(env.LOCALAPPDATA, 'NightRacer', path.basename(browser)),
+    '--no-first-run', '--no-default-browser-check', '--force-high-performance-gpu',
+    '--force_high_performance_gpu', '--start-maximized', '--app=' + url
+  ] : [url];
+  const child = spawn(browser || 'explorer.exe', args, { detached: true, stdio: 'ignore' });
+  child.on('error', err => console.error('Browser launch failed:', err.message, url));
+  child.unref();
+}
+
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -30,6 +52,10 @@ const MIME = {
 
 // ---------- Static file server ----------
 const server = http.createServer((req, res) => {
+  if (req.url === '/__night_racer') {
+    res.end(instance);
+    return;
+  }
   let urlPath = decodeURIComponent(req.url.split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
 
@@ -170,7 +196,17 @@ function broadcast(message, except) {
   }
 }
 
-server.on('error', (err) => {
+server.on('error', async (err) => {
+  if (play && err.code === 'EADDRINUSE') {
+    try {
+      const response = await fetch('http://127.0.0.1:' + PORT + '/__night_racer', {
+        redirect: 'error', signal: AbortSignal.timeout(1200)
+      });
+      if (await response.text() === instance) return openGame(PORT);
+    } catch { /* Different service on the preferred port. */ }
+    server.listen(0, '127.0.0.1');
+    return;
+  }
   if (err.code === 'EADDRINUSE') {
     console.error(`Port ${PORT} is already in use — another server instance may be running.`);
     console.error(`Close it, or run with a different port:  serve-node.bat --port 8080`);
@@ -180,7 +216,8 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-server.listen(PORT, () => {
+server.on('listening', () => {
+  if (play) return openGame(server.address().port);
   console.log(`Night Racer server running:`);
   console.log(`  Local:   http://localhost:${PORT}`);
   for (const iface of Object.values(os.networkInterfaces())) {
@@ -192,3 +229,4 @@ server.listen(PORT, () => {
   }
   console.log(`  WebSocket: ws://<host>:${PORT}/ws`);
 });
+server.listen(PORT, play ? '127.0.0.1' : undefined);

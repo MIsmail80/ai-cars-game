@@ -579,6 +579,9 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
   margin: 0 auto .35em;
   background: linear-gradient(105deg, #41ffec, #824eff, #ff459d);
 }
+#overlay .tracks [data-track="maryam"]::before {
+  background: linear-gradient(105deg, #00acff 46%, #ff791b 46%);
+}
 #overlay .tracks [data-track="anas"]::before {
   background: linear-gradient(105deg,#ff40b7 23%,#ffdf42 23% 43%,#45d989 43% 63%,#bb74ff 63% 82%,#ff7545 82%);
 }

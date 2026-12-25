@@ -9,12 +9,13 @@ import { award } from './garage.js';
 import * as THREE from 'three';
 import { state } from './state.js';
 import { renderFrame } from './effects.js';
-import { updateRoadGeometry, updateRoad, updateScenery } from './road.js';
+import { renderLoopTraffic } from './maryam.js';
+import { roadState, updateRoadGeometry, updateRoad, updateScenery } from './road.js';
 import { updatePlayer } from './player.js';
 import { updateCamera, updateCrashShake } from './camera.js';
 import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
 import { obstacles, spawnObstacle, updateObstacles } from './obstacles.js';
-import { spawnCollectible, spawnRepair, updateCollectibles } from './collectibles.js';
+import { collectibles, spawnCollectible, spawnRepair, updateCollectibles } from './collectibles.js';
 import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss } from './collisions.js';
 import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateNitro, updateHud, levelEl } from './hud.js';
@@ -147,7 +148,9 @@ function animate() {
   districts();
   updateCamera(dt);
   updateCrashShake(dt);
-  renderFrame(dt);
+  if (roadState.track === 'maryam') {
+    renderLoopTraffic(roadState.distance, [...enemies, ...obstacles, ...collectibles], () => renderFrame(dt));
+  } else renderFrame(dt);
 }
 
 animate();
