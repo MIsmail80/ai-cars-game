@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { renderer, scene } from './scene.js';
-import { vehicle, carColorIdx, carGloss } from './player.js';
+import { vehicle } from './player.js';
 
 const room = new THREE.Scene();
 room.environment = scene.environment;
@@ -84,10 +84,11 @@ export function renderShowroom() {
     park();
     dirty = true;
   }
-  if (!dirty && lastColor === carColorIdx && lastGloss === carGloss) return;
+  const { color, gloss } = vehicle.paint;
+  if (!dirty && lastColor === color && lastGloss === gloss) return;
   dirty = false;
-  lastColor = carColorIdx;
-  lastGloss = carGloss;
+  lastColor = color;
+  lastGloss = gloss;
   const box = stage.getBoundingClientRect();
   // Frame the bike independently of its size on the road.
   const centerY = vehicle.motorcycle ? vehicle.roadLength * .4 : .72;

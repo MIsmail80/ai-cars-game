@@ -47,6 +47,33 @@ function owned(entry) {
   return !entry.price || profile.owned.includes(entry.id);
 }
 
+const swatches = document.querySelectorAll('#colorPicker .color-swatch');
+const glossToggle = document.querySelector('#glossToggle');
+let paint;
+
+function refreshPaint() {
+  for (const el of swatches) {
+    const selected = Number(el.dataset.idx) === paint?.color;
+    el.classList.toggle('selected', selected);
+    el.setAttribute('aria-pressed', String(selected));
+    el.disabled = !paint;
+  }
+  glossToggle.disabled = !paint;
+  glossToggle.textContent = t(paint?.gloss ? 'gloss' : 'matte');
+  glossToggle.setAttribute('aria-pressed', String(!!paint?.gloss));
+}
+
+for (const el of swatches) {
+  el.onclick = () => {
+    paint.set(Number(el.dataset.idx), paint.gloss);
+    refreshPaint();
+  };
+}
+glossToggle.onclick = () => {
+  paint.set(paint.color, !paint.gloss);
+  refreshPaint();
+};
+
 let modelStatus = 'loading';
 function refreshVehicleText() {
   const entry = vehicles[index];
@@ -72,13 +99,15 @@ async function browse(step) {
   buy.hidden = unlocked;
   buy.disabled = race.disabled = true;
   modelStatus = 'loading';
+  paint = null;
+  refreshPaint();
   refreshVehicleText();
   const model = await showVehicle(entry);
   if (!model) return;
   modelStatus = model.fallback ? 'failed' : 'ready';
   refreshVehicleText();
-  document.querySelector('#colorPicker').style.visibility = model.paint ? '' : 'hidden';
-  document.querySelector('#glossToggle').hidden = !model.paint;
+  paint = model.paint;
+  refreshPaint();
   if (unlocked) {
     if (profile.car !== entry.id) {
       profile.car = entry.id;
@@ -138,6 +167,7 @@ document.querySelector('#garage').onclick = () => {
   document.querySelector('#workshop').showModal();
 };
 onLanguageChange(() => {
+  refreshPaint();
   refreshBalance();
   refreshVehicleText();
 });

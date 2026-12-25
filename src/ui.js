@@ -6,7 +6,7 @@ import { t, onLanguageChange } from './i18n.js';
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad, roadState } from './road.js';
 import { activeSuit } from './driverRoom.js';
-import { resetPlayer, setDriverGlow, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
+import { resetPlayer, setDriverGlow } from './player.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
@@ -143,31 +143,6 @@ export function gameOver() {
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 
-// ---------- Car customization UI ----------
-const colorPickerEl = document.getElementById('colorPicker');
-const glossToggleEl = document.getElementById('glossToggle');
-
-function refreshCustomizationUI() {
-  colorPickerEl.querySelectorAll('.color-swatch').forEach((el, i) => {
-    el.classList.toggle('selected', i === carColorIdx);
-    el.setAttribute('aria-pressed', String(i === carColorIdx));
-  });
-  glossToggleEl.textContent = t(carGloss ? 'gloss' : 'matte');
-  glossToggleEl.setAttribute('aria-pressed', String(!!carGloss));
-}
-
-colorPickerEl.querySelectorAll('.color-swatch').forEach((el) => {
-  el.addEventListener('click', () => {
-    setCarColor(Number(el.dataset.idx));
-    refreshCustomizationUI();
-  });
-});
-
-glossToggleEl.addEventListener('click', () => {
-  setCarGloss(carGloss === 1 ? 0 : 1);
-  refreshCustomizationUI();
-});
-
 // ---------- Time-of-day mode picker ----------
 const timeModePickerEl = document.getElementById('timeModePicker');
 
@@ -190,12 +165,8 @@ document.getElementById('optionsBtn').onclick = () => document.getElementById('o
 // ---------- Initial display ----------
 refreshBestDisplay();
 refreshTimeModeUI();
-function refreshLabels() {
-  refreshMuteLabel();
-  refreshCustomizationUI();
-}
-onLanguageChange(refreshLabels);
-refreshLabels();
+onLanguageChange(refreshMuteLabel);
+refreshMuteLabel();
 document.getElementById('home').onclick = () => {
   gameoverEl.classList.add('hidden');
   state.showroom = true;

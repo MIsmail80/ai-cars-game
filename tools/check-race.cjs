@@ -9,7 +9,7 @@ for (const file of [...fs.readdirSync('src').filter(f=>f.endsWith('.js')).map(f=
   assert.equal(result.status,0,file + ': ' + result.stderr);
 }
 const storage = new Map();
-global.localStorage = {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+global.localStorage = {getItem:k=>storage.get(k) ?? null,setItem:(k,v)=>storage.set(k,v)};
 // Run the real input handlers without loading Three.js or a browser.
 function checkSteering(state, LANES) {
   const handlers = {};
@@ -264,9 +264,49 @@ function checkImpacts(state, resetState, LANES, t) {
   console.log('Weighted hits, recovery, repeat contact, zero health, repairs and pickups passed');
 }
 
-async function checkGarage(vehicles, language) {
+function checkModelPaint(modelPaint) {
+  const material = name => ({name, color: {}, clone() { return {...this}; }});
+  const panel = (name, mat, size) => ({
+    isMesh: true, name, material: mat, scale: {x:1, y:1, z:1},
+    geometry: { boundingBox: { min: {x:0, y:0, z:0}, max: {x:size, y:size, z:size} } }
+  });
+  const shared = material('Plastic');
+  const body = panel('Panel', shared, 5);
+  const wheel = panel('Wheel1', shared, 8);
+  const glass = panel('Glass', material('Window'), 10);
+  const detail = panel('Badge', material('Silver'), 1);
+  const model = { traverse: fn => [wheel, glass, detail, body].forEach(fn) };
+  const [auto] = modelPaint(model, {});
+  assert.equal(body.material, auto);
+  assert.notEqual(auto, shared);
+  assert.equal(wheel.material, shared);
+  assert.equal(glass.material.name, 'Window');
+  const finish = material('Paint');
+  const trim = material('Chrome');
+  body.material = [trim, finish];
+  const [named] = modelPaint(model, {});
+  assert.equal(body.material[1], named);
+  assert.notEqual(named, finish);
+  assert.equal(body.material[0], trim);
+  console.log('Automatic body selection, shared and multiple materials passed');
+}
+
+async function checkGarage(vehicles, language, createPaint, palette) {
   const dom = {};
-  const document = {querySelector: key => dom[key] ??= {style: {setProperty() {}}, firstElementChild: {}}};
+  const swatches = [-1, ...palette.keys()].map(idx => ({
+    dataset: {idx}, classList: {toggle() {}}, setAttribute(key, value) {this[key] = value;}
+  }));
+  const document = {
+    querySelectorAll: () => swatches,
+    querySelector: key => dom[key] ??= {
+      style: {setProperty() {}}, firstElementChild: {}, setAttribute(key, value) {this[key] = value;}
+    }
+  };
+  localStorage.setItem('nightRacerCarColor', 2);
+  localStorage.setItem('nightRacerCarGloss', 1);
+  const color = {hex: 0x123456, clone() {return {...this};}, setHex(hex) {this.hex = hex;}, copy(c) {this.hex = c.hex;}};
+  let body;
+
   const profile = {coins: 15, car: 0, owned: [0], levels: [1,0,0,0]};
   localStorage.setItem('nrGarage', JSON.stringify(profile));
   const saved = () => JSON.parse(localStorage.getItem('nrGarage'));
@@ -275,16 +315,30 @@ async function checkGarage(vehicles, language) {
   const state = {};
   require('node:vm').runInNewContext(garage, {
     document, localStorage, state, vehicles, ...language, window: {addEventListener() {}},
-    showVehicle: () => ({paint: {}}),
+    showVehicle: entry => {
+      body = {color: color.clone()};
+      return {paint: createPaint(entry.id, [body], palette)};
+    },
   });
   await Promise.resolve();
   assert.equal(dom['#startBtn'].disabled, false);
+  assert.equal(body.color.hex, palette[2], 'preserve previous Toyota paint');
+  assert.equal(body.roughness, .24);
   for (const [car, name] of [[3, 'Pop Moto'], [4, 'Bolt 77'], [5, 'Flash 54'], [6, 'Shadow']]) {
     await dom['#next'].onclick();
     assert.equal(dom['#modelName'].textContent, name);
     assert.equal(dom['#startBtn'].hidden, false);
     assert.equal(dom['#startBtn'].disabled, false);
     assert.equal(dom['#buyBtn'].hidden, true);
+    assert.equal(body.color.hex, color.hex, name + ' factory paint');
+    assert.equal(swatches[0]['aria-pressed'], 'true');
+    swatches[car].onclick();
+    assert.equal(body.color.hex, palette[car - 1]);
+    dom['#glossToggle'].onclick();
+    assert.equal(body.roughness, .24);
+    swatches[0].onclick();
+    assert.equal(body.color.hex, color.hex);
+    swatches[car].onclick();
     assert.deepEqual(saved(), {...profile, car}, name + ' selected without spending coins');
   }
   await dom['#next'].onclick();
@@ -309,7 +363,14 @@ async function checkGarage(vehicles, language) {
   assert.equal(language.init().t('garage'), 'Garage', 'saved language on reload');
   await dom['#next'].onclick();
   assert.equal(saved().car, 0, 'wrap to Toyota');
-  console.log('Garage preview, unlock, saved selection and wraparound passed');
+  assert.equal(body.color.hex, palette[2]);
+  for (const id of [3,4,5,6]) {
+    await dom['#next'].onclick();
+    assert.equal(body.color.hex, palette[id - 1]);
+    assert.equal(swatches[id]['aria-pressed'], 'true');
+    assert.equal(dom['#glossToggle']['aria-pressed'], 'true');
+  }
+  console.log('Garage preview, individual paint and gloss, unlock and wraparound passed');
 }
 function checkCandyPath({candyPoint, period, runs, ramp}) {
   assert(period > 880);
@@ -428,7 +489,7 @@ async function check() {
   assert.deepEqual([state.offset,state.speed,state.boostTap,state.combo,state.nitro,state.paused,state.region],[0,45,0,0,100,false,3]);
   console.log('Module syntax, best records and race reset passed');
   const load = file => import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(file,'utf8')));
-  const { LANES } = await load('src/config.js');
+  const { LANES, CAR_COLORS } = await load('src/config.js');
   checkAnas(await load('src/anasPath.js'),state,resetState,LANES);
   checkCandyPath(await load('src/candyPath.js'));
   checkSteering(state, LANES);
@@ -447,6 +508,8 @@ async function check() {
   const language = checkLanguages();
   checkDrivers(await load('src/drivers.js'), language.t);
   checkImpacts(state, resetState, LANES, language.t);
-  await checkGarage(vehicles, language);
+  const { modelPaint, createPaint } = await load('src/paint.js');
+  checkModelPaint(modelPaint);
+  await checkGarage(vehicles, language, createPaint, CAR_COLORS);
 }
 check().catch(err=>{ console.error(err);process.exitCode=1; });

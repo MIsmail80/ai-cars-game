@@ -77,6 +77,7 @@ const messages = {
   previous: { ar: "المركبة السابقة", en: "Previous vehicle" },
   next: { ar: "المركبة التالية", en: "Next vehicle" },
   close: { ar: "إغلاق", en: "Close" },
+  originalPaint: { ar: "استعادة اللون الأصلي", en: "Restore original color" },
   cyan: { ar: "سماوي", en: "Cyan" },
   red: { ar: "أحمر", en: "Red" },
   orange: { ar: "برتقالي", en: "Orange" },

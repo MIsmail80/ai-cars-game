@@ -11,37 +11,12 @@ import { setUnderGlow } from './daynight.js';
 import { state } from './state.js';
 import { roadCenterX, roadPitch } from './road.js';
 import { keys } from './input.js';
-
-// ---------- Customization state ----------
-const savedColorIdx = Number(localStorage.getItem('nightRacerCarColor') || 0);
-const savedGloss = Number(localStorage.getItem('nightRacerCarGloss') || 0);
-export let carColorIdx = Number.isInteger(savedColorIdx) && savedColorIdx >= 0 && savedColorIdx < CAR_COLORS.length ? savedColorIdx : 0;
-export let carGloss = savedGloss === 1 ? 1 : 0;
-
-export function setCarColor(idx) {
-  carColorIdx = idx;
-  localStorage.setItem('nightRacerCarColor', carColorIdx);
-  applyCarCustomization();
-}
-
-export function setCarGloss(g) {
-  carGloss = g;
-  localStorage.setItem('nightRacerCarGloss', carGloss);
-  applyCarCustomization();
-}
+import { modelPaint, createPaint } from './paint.js';
 
 // ---------- Player car ----------
 export const player = new THREE.Group();
 scene.add(player);
 export let vehicle = null;
-
-function applyCarCustomization() {
-  if (!vehicle?.paint) return;
-  const { paint } = vehicle;
-  paint.color.setHex(CAR_COLORS[carColorIdx]);
-  paint.roughness = carGloss ? .24 : .55;
-  paint.metalness = carGloss ? .9 : .4;
-}
 
 // ---------- Under glow ----------
 const underGlow = new THREE.PointLight(0x00fff0, 1.5, 12);
@@ -62,9 +37,9 @@ const loader = new GLTFLoader();
 player.add(brakeGlow, exhaust, headlights, headlights.target);
 
 function simpleCar(style) {
-  const root = buildCar(CAR_COLORS[carColorIdx], true, style);
+  const root = buildCar(CAR_COLORS[0], true, style);
   if (style) root.scale.set(.96, style === 'gt' ? 1.08 : .8, style === 'gt' ? 1 : .92);
-  return { root, shell: root, paint: root.userData.paint, wheels: root.userData.wheels, pivots: [] };
+  return { root, shell: root, materials: [root.userData.paint], wheels: root.userData.wheels, pivots: [] };
 }
 
 async function loadModel(entry) {
@@ -74,13 +49,11 @@ async function loadModel(entry) {
   root.add(shell);
   shell.add(model);
   shell.rotation.y = entry.yaw ?? Math.PI;
-  let body;
   const tires = [];
   model.traverse(obj => {
     if (!obj.isMesh) return;
     obj.castShadow = true;
-    if (obj.name === (entry.paint ?? 'Car')) body = obj;
-    else if (/^Wheel\d+$/i.test(obj.name)) tires.push(obj);
+    if (/^Wheel\d+$/i.test(obj.name)) tires.push(obj);
   });
   const bounds = new THREE.Box3().setFromObject(shell, true);
   const length = bounds.max.z - bounds.min.z;
@@ -93,11 +66,7 @@ async function loadModel(entry) {
   shell.position.set(-center.x, -bounds.min.y, -center.z);
   root.updateMatrixWorld(true);
 
-  let paint;
-  if (body?.material.color) {
-    paint = body.material.clone();
-    body.material = paint;
-  }
+  const materials = modelPaint(model, entry);
   // Keep the axles level while the shell leans under steering and braking.
   const wheels = [], pivots = [];
   for (const tire of tires) {
@@ -111,7 +80,7 @@ async function loadModel(entry) {
     wheels.push(axle);
     if (pivot.position.z < 0) pivots.push(pivot);
   }
-  return { root, shell, paint, wheels, pivots, roadLength, motorcycle: entry.motorcycle };
+  return { root, shell, materials, wheels, pivots, roadLength, motorcycle: entry.motorcycle };
 }
 
 // Load only browsed models. A slow previous request must never replace a later choice.
@@ -133,7 +102,7 @@ export async function showVehicle(entry) {
   if (ticket !== request) return;
   vehicle?.root.removeFromParent();
   vehicle = next;
-  applyCarCustomization();
+  vehicle.paint ??= createPaint(entry.id, vehicle.materials, CAR_COLORS);
   resetPlayer();
   return vehicle;
 }

@@ -454,6 +454,7 @@ body.playing #muteBtn { top: auto; bottom: 88px; right: 16px; }
 .counter i { width: 2.6em; height: 1px; background: #53575b; }
 .color-picker {
   display: flex;
+  align-items: center;
   justify-content: center;
   gap: clamp(10px, 1vw, 19px);
   margin: 5.4vh auto 6vh;
@@ -465,6 +466,11 @@ body.playing #muteBtn { top: auto; bottom: 88px; right: 16px; }
   border: 2px solid black;
   box-shadow: 0 0 0 1px #303338;
 }
+#overlay .color-swatch[data-idx="-1"] {
+  position: relative;
+  background: #252933;
+}
+#overlay .color-swatch svg:not(.brand svg) { position: absolute; inset: 6%; width: 88%; height: 88%; stroke-width: 2.4; }
 #overlay .color-swatch:is(.selected,:focus-visible) { box-shadow: 0 0 0 2px white; outline: 0; }
 #overlay .color-swatch:hover { transform: scale(1.12); }
 .action {
