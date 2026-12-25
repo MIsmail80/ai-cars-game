@@ -3,7 +3,7 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { CAR_COLORS, CAR_MODELS, LANES } from './config.js';
+import { CAR_COLORS, CAR_MODELS, LANES, PLAYER_BOX } from './config.js';
 import { buildCar, contactShadow } from './car.js';
 import { createRig } from './models.js';
 import { scene, envMap } from './scene.js';
@@ -15,15 +15,21 @@ import { keys, updateSteering } from './input.js';
 const { damp, clamp } = THREE.MathUtils;
 
 // ---------- Customization state ----------
-const savedColorIdx = Number(localStorage.getItem('nightRacerCarColor') || 0);
 const savedGloss = Number(localStorage.getItem('nightRacerCarGloss') || 0);
-export let carColorIdx = Number.isInteger(savedColorIdx) && savedColorIdx >= 0 && savedColorIdx < CAR_COLORS.length ? savedColorIdx : 0;
 export let carGloss = savedGloss === 1 ? 1 : 0;
 export let carModelIdx = Math.max(0, CAR_MODELS.findIndex(m => m.id === localStorage.getItem('nightRacerCarModel')));
+export let carColorIdx = savedColor(CAR_MODELS[carModelIdx]);
+
+// Every car remembers its own colour (one shared colour was saved before)
+function savedColor({ id, color }) {
+  const saved = localStorage.getItem(`nightRacerCarColor_${id}`) ?? (color === undefined ? localStorage.getItem('nightRacerCarColor') : null);
+  const idx = Number(saved ?? color ?? 0);
+  return idx in CAR_COLORS ? idx : 0;
+}
 
 export function setCarColor(idx) {
   carColorIdx = idx;
-  localStorage.setItem('nightRacerCarColor', carColorIdx);
+  localStorage.setItem(`nightRacerCarColor_${CAR_MODELS[carModelIdx].id}`, carColorIdx);
   applyCarCustomization();
 }
 
@@ -37,8 +43,7 @@ export function setCarGloss(g) {
 // player → body (sprung mass: rolls/pitches) + wheels (stay on the road)
 export const player = new THREE.Group();
 export const body = new THREE.Group();
-player.userData.shadow = contactShadow(1.8, 4.4);
-player.add(body, player.userData.shadow);
+player.add(body);
 scene.add(player);
 
 let rig = null; // the loaded model (see models.js)
@@ -70,10 +75,16 @@ let modelRequest = 0;
 export async function setCarModel(idx) {
   const id = ++modelRequest;
   carModelIdx = idx;
-  localStorage.setItem('nightRacerCarModel', CAR_MODELS[idx].id);
+  const def = CAR_MODELS[idx];
+  localStorage.setItem('nightRacerCarModel', def.id);
+  carColorIdx = savedColor(def);
+  state.box = def.box ?? PLAYER_BOX;
+  player.userData.shadow?.removeFromParent();
+  player.userData.shadow = contactShadow(def.width ?? 1.8, def.length);
+  player.add(player.userData.shadow);
   let next = null;
   try {
-    next = await createRig(CAR_MODELS[idx], envMap);
+    next = await createRig(def, envMap);
   } catch (err) {
     console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
   }
@@ -87,6 +98,8 @@ export async function setCarModel(idx) {
   applyCarCustomization();
 }
 setCarModel(carModelIdx);
+
+const onBike = () => !!CAR_MODELS[carModelIdx].bike;
 
 // ---------- Placement ----------
 let yaw = 0, roll = 0, pitch = 0, spin = 0;
@@ -104,7 +117,9 @@ function placePlayer(dt, move) {
   // suspension: fine road buzz that grows with speed
   const t = performance.now() * 0.001;
   const v = state.speed / state.maxSpeed;
-  body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v - Math.abs(pitch) * 0.4;
+  body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v;
+  // a car squats; a bike pivots on one wheel, so the other one lifts off the road
+  body.position.y += onBike() ? Math.abs(pitch) * state.box.halfL * 0.7 : -Math.abs(pitch) * 0.4;
   for (const w of rig?.wheels ?? []) w.rotation.x -= move * 0.7;
   const steer = clamp(-state.lateralVel * 0.025 + roadTurn(-12, 0), -0.5, 0.5);
   for (const p of rig?.pivots ?? []) p.rotation.y = damp(p.rotation.y, steer, 14, dt);
@@ -204,9 +219,12 @@ export function updatePlayer(dt, move) {
   const curve = roadTurn(-8, 8) * state.speed * state.nitroMul; // centripetal load
   const wobble = loose ? Math.sin(state.elapsed * 22) * (slippery ? 1 : Math.min(1, state.stunTimer)) : 0;
 
-  // nose points into the lane change; body leans to the outside
+  // nose points into the lane change; a car's body leans to the outside, a bike to the inside
   yaw = damp(yaw, -state.lateralVel * 0.018 + wobble * 0.09, 14, dt);
-  roll = damp(roll, clamp(state.lateralVel * 0.006 - curve * 0.03, -0.11, 0.11) + wobble * 0.03, 9, dt);
+  const lean = onBike()
+    ? clamp(curve * 0.12 - state.lateralVel * 0.034, -0.55, 0.55)
+    : clamp(state.lateralVel * 0.006 - curve * 0.03, -0.11, 0.11);
+  roll = damp(roll, lean + wobble * (onBike() ? 0.1 : 0.03), 9, dt);
   pitch = damp(pitch, clamp(state.longAccel * 0.0011, -0.055, 0.045), 9, dt);
   placePlayer(dt, move);
 }

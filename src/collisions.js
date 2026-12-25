@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import {
-  HITS, GLANCE_WIDTH, HEALTH_MAX, REPAIR_AMOUNT, LANES, PLAYER_BOX, COMBO_MAX, COMBO_WINDOW,
+  HITS, GLANCE_WIDTH, HEALTH_MAX, REPAIR_AMOUNT, LANES, COMBO_MAX, COMBO_WINDOW,
 } from './config.js';
 import { state } from './state.js';
 import { player, bumpPlayer } from './player.js';
@@ -28,8 +28,8 @@ const playerSpeed = () => state.speed * state.nitroMul;
 export function checkCollisions() {
   for (const e of enemies) {
     const u = e.userData;
-    const width = PLAYER_BOX.halfW + u.halfW - 0.1;
-    const length = PLAYER_BOX.halfL + u.halfL - 0.3;
+    const width = state.box.halfW + u.halfW - 0.1;
+    const length = state.box.halfL + u.halfL - 0.3;
     const dx = dxTo(e);
     const wasBeside = u.prevDx >= width - 0.01; // came together sideways
     u.prevDx = dx;
@@ -45,7 +45,7 @@ export function checkCollisions() {
   }
   for (const o of obstacles) {
     if (o.userData.obstacleType !== 'cone' || o.userData.knock) continue;
-    if (dxTo(o) < 1.8 && Math.abs(o.position.z) < 2.2) {
+    if (dxTo(o) < state.box.halfW + 0.95 && Math.abs(o.position.z) < state.box.halfL + 0.2) {
       knockCone(o, state.speed * 1.2);
       takeHit('cone', playerSpeed(), 1, sideOf(o));
       if (state.health <= 0) return o;
@@ -84,7 +84,7 @@ function rearEnd(e, length) {
   u.bumped = true;
   if (takeHit('rear', closing, u.mass, sideOf(e))) {
     u.speed += closing * 0.25 / u.mass;
-    scrapeBurst(player.position.x, 0.7, -PLAYER_BOX.halfL);
+    scrapeBurst(player.position.x, 0.7, -state.box.halfL);
   }
   state.speed = Math.min(state.speed, before * 0.85);
   state.nitroMul = 1;
@@ -111,7 +111,7 @@ function sideSwipe(e, width) {
   u.bumped = true;
   u.shove = -side * 3;
   if (!takeHit('side', impact, u.mass, side)) return;
-  scrapeBurst(player.position.x - side * PLAYER_BOX.halfW, 0.7, clamp(e.position.z / 2, -1.8, 1.8));
+  scrapeBurst(player.position.x - side * state.box.halfW, 0.7, clamp(e.position.z / 2, -1.8, 1.8));
 }
 
 export function checkOilSlicks() {
@@ -172,7 +172,7 @@ export function trackNearMiss() {
     const u = e.userData;
     if (e.position.z > 0) continue;
     const closing = Math.max(8, state.speed * state.nitroMul - u.speed);
-    const gap = -e.position.z - u.halfL - PLAYER_BOX.halfL;
+    const gap = -e.position.z - u.halfL - state.box.halfL;
     if (dxTo(e) < 2.4 && gap < 3 + closing * 0.42) u.danger = state.elapsed;
   }
 }

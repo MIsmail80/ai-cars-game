@@ -13,15 +13,22 @@ export const DAY_NIGHT_PERIOD = 120; // seconds for a full night→day→night c
 // to the edge lane — anything shorter is a tap and moves exactly one lane
 export const STEER_HOLD_TIME = 0.28;
 
-// Cars offered in the garage. To add one, drop its .glb in models/ and add an entry:
+// Cars offered in the garage. To add one, drop its .glb in models/ (or write a builder
+// and list it in BUILDERS in models.js) and add an entry:
 //   id, brand, name   unique id + texts shown in the garage
-//   file              path of the .glb
+//   file | build      path of the .glb, or the name of a builder
 //   length            length in world units (traffic cars are about 4.4)
+//   showroom          (optional) enlarges it in the garage only, so a small one still fills the stage
 //   rotationY         turns the model so its nose faces -Z
 //   paint             (optional) regex of mesh or material names the colour picker tints
 //   hide              (optional) regex of mesh names to hide
 //   wheels            (optional) procedural spinning wheels; leave out to keep the model's own (static)
-//   tail              (optional) pair of brake lights
+//   tail              (optional) pair of brake lights; brakeOnly: hidden until the brakes are on
+//   color             (optional) index in CAR_COLORS it starts with
+//   width             (optional) width of its shadow
+//   box               (optional) hitbox half extents, PLAYER_BOX if left out
+//   exhaust           (optional) where the nitro flames come out (mirrored to both sides)
+//   bike              (optional) leans into turns and lifts a wheel instead of rolling like a car
 //   credit            (optional) attribution shown in the garage
 export const CAR_MODELS = [
   {
@@ -37,9 +44,24 @@ export const CAR_MODELS = [
     tail: { x: 0.56, y: 0.78, z: 2.1, w: 0.36, h: 0.1 },
     credit: { author: 'IvOfficial', authorUrl: 'https://www.ivanrazza.com/home', source: 'Poly Pizza', sourceUrl: 'https://poly.pizza/m/ZEFWmOPSgh', license: 'CC-BY 3.0' },
   },
+  {
+    id: 'gecko',
+    brand: 'GECKO',
+    name: 'TURBO RIDER',
+    build: 'motorcycle',
+    length: 2.0, // a real motorcycle beside 4.5-long traffic; the rider ends up just above a sedan's roof
+    showroom: 1.45,
+    paint: /^Paint$/,
+    tail: { x: 0.117, y: 0.69, z: 0.993, w: 0.138, h: 0.048, brakeOnly: true },
+    color: 8,
+    width: 0.76,
+    box: { halfW: 0.35, halfL: 0.97 },
+    exhaust: { x: 0.228, y: 0.724, z: 0.98, scale: 0.5 },
+    bike: true,
+  },
 ];
 
-export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff];
+export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff, 0x1e9bff];
 
 export const ENEMY_COLORS = [0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00];
 
@@ -50,6 +72,7 @@ export const CAR_TYPES = {
   truck: { weight: 3, mass: 1.5, speed: [18, 25], halfW: 1.15, halfL: 3.5 },
   sports: { weight: 3, mass: 0.85, speed: [30, 39], halfW: 0.95, halfL: 2.0 },
 };
+// hitbox of a player car that has no `box` of its own (the one in use is state.box)
 export const PLAYER_BOX = { halfW: 0.85, halfL: 2.0 };
 
 // Car health and what each kind of hit does to the player. Every value is for a

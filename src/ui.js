@@ -166,6 +166,7 @@ function cycleCar(dir) {
   setCarModel((carModelIdx + dir + n) % n);
   showCar(carModelIdx, dir);
   refreshCar();
+  refreshPickers(); // each car has its own colour
 }
 prevBtn.addEventListener('click', () => cycleCar(-1));
 nextBtn.addEventListener('click', () => cycleCar(1));

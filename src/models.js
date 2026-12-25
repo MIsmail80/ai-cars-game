@@ -1,5 +1,5 @@
 // ============================================================
-//  Car models — loads the GLBs listed in CAR_MODELS and builds "rigs"
+//  Car models — loads (or builds) the models listed in CAR_MODELS and makes "rigs"
 //  A rig is one drivable copy: chassis + wheels + paint + brake lights.
 //  The player and the garage each build their own from the same file.
 // ============================================================
@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wheelGeometry, wheelMat, tailMat, brakeMat } from './car.js';
+import { buildMotorcycle } from './motorcycle.js';
+
+const BUILDERS = { motorcycle: buildMotorcycle }; // models made in code
 
 const loader = new GLTFLoader();
 const templates = new Map(); // model id → Promise<template>
@@ -14,7 +17,8 @@ const templates = new Map(); // model id → Promise<template>
 // Load once, then normalize: def.length units long, facing -Z, centred, on the ground
 function loadTemplate(def) {
   if (!templates.has(def.id)) {
-    const promise = loader.loadAsync(def.file).then(({ scene: model }) => {
+    const source = def.build ? Promise.resolve().then(BUILDERS[def.build]) : loader.loadAsync(def.file).then(gltf => gltf.scene);
+    const promise = source.then((model) => {
       const wrapper = new THREE.Group();
       wrapper.add(model);
       wrapper.rotation.y = def.rotationY ?? 0;
@@ -47,6 +51,7 @@ export async function createRig(def, envMap) {
   const clones = new Map(), paints = new Set();
   model.traverse((obj) => {
     if (!obj.isMesh) return;
+    if (obj.name.startsWith('Spin')) wheels.push(obj); // the model's own wheels
     const own = (mat) => {
       if (!clones.has(mat)) {
         const copy = mat.clone();
@@ -69,6 +74,7 @@ export async function createRig(def, envMap) {
     for (const side of [-1, 1]) {
       const light = new THREE.Mesh(geo, tailMat);
       light.position.set(x * side, y, z);
+      light.visible = !def.tail.brakeOnly;
       chassis.add(light);
       brakeLights.push(light);
     }
@@ -95,13 +101,21 @@ export async function createRig(def, envMap) {
     setPaint(hex, gloss) {
       for (const p of paints) {
         p.color.set(hex);
+        if (def.bike) { // plastic, not car paint
+          p.roughness = gloss ? 0.12 : 0.38;
+          p.envMapIntensity = gloss ? 1.2 : 0.7;
+          continue;
+        }
         p.roughness = gloss ? 0.1 : 0.5;
         p.metalness = gloss ? 0.75 : 0.2;
         p.envMapIntensity = gloss ? 1.6 : 0.6;
       }
     },
     setBrake(on) {
-      for (const l of brakeLights) l.material = on ? brakeMat : tailMat;
+      for (const l of brakeLights) {
+        l.material = on ? brakeMat : tailMat;
+        l.visible = on || !def.tail.brakeOnly;
+      }
     },
     dispose() {
       chassis.removeFromParent();

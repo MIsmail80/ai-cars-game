@@ -130,7 +130,8 @@ export async function showCar(idx, dir = 0) {
   slide = dir * 2.5;
   if (!rig) return;
   rig.setPaint(...paint);
-  shadow = contactShadow(1.8, def.length);
+  stand.scale.setScalar(def.showroom ?? 1);
+  shadow = contactShadow(def.width ?? 1.8, def.length);
   stand.add(rig.chassis, rig.running, shadow);
 }
 
@@ -152,7 +153,8 @@ export function updateGarage(dt) {
   const w = window.innerWidth, h = window.innerHeight;
   const aspect = w / h;
   const wide = aspect > 1;
-  const dist = 9.2 * clamp((wide ? 1.7 : 0.98) / aspect, 1, 2.6);
+  let dist = 9.2 * clamp((wide ? 1.7 : 0.98) / aspect, 1, 2.6);
+  if (!wide && rig?.def.bike) dist *= 1.2; // a rider is taller than a car: keep clear of the title
   const elevation = degToRad(17);
   garageCamera.position.set(0, 0.5 + Math.sin(elevation) * dist, Math.cos(elevation) * dist);
   garageCamera.lookAt(0, 0.5, 0);

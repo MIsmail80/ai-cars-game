@@ -31,6 +31,9 @@ models/anas_track/
 # Shop photos of the loop track Maryam's track is modelled on - kept locally only
 models/Maryam_track/
 
+# Photos of the toy motorcycle src/motorcycle.js is modelled on - kept locally only
+models/motorcycle/
+
 # Family photos the characters are modelled on - kept locally only
 models/Anas/
 models/Maryam/

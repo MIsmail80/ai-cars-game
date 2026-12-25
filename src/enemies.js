@@ -3,7 +3,7 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES, PLAYER_BOX } from './config.js';
+import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES } from './config.js';
 import { buildCar } from './car.js';
 import { roadCenterX, roadHeading, roadPitch, roadY } from './road.js';
 import { spawnZ } from './spawn.js';
@@ -172,7 +172,7 @@ export function updateEnemies(move, dt) {
       }
       // traffic behind brakes for the player, so a slowdown isn't punished twice
       if (e.position.z > 0 && Math.abs(u.laneX - state.laneX) < 2.2) {
-        const gap = e.position.z - u.halfL - PLAYER_BOX.halfL;
+        const gap = e.position.z - u.halfL - state.box.halfL;
         if (gap > -1 && gap < 13) target = Math.min(target, state.speed * state.nitroMul - (gap < 6 ? 6 : 0));
       }
       target = Math.max(8, target);

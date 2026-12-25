@@ -4,9 +4,9 @@
 
 import * as THREE from 'three';
 import { scene } from './scene.js';
-import { player, body } from './player.js';
+import { player, body, carModelIdx } from './player.js';
 import { state } from './state.js';
-import { HEALTH_MAX } from './config.js';
+import { CAR_MODELS, HEALTH_MAX } from './config.js';
 import { roadState, layOnTrack } from './road.js';
 import { track } from './tracks.js';
 
@@ -132,13 +132,15 @@ const flameMat = new THREE.MeshBasicMaterial({
 });
 const coreMat = flameMat.clone();
 coreMat.color.set(0xffffff).multiplyScalar(2.4);
-const flames = [-0.42, 0.42].map((x) => {
+const EXHAUST = { x: 0.42, y: 0.34, z: 2.2, scale: 1 };
+const exhaust = () => CAR_MODELS[carModelIdx].exhaust ?? EXHAUST;
+const flames = [-1, 1].map((side) => {
   const g = new THREE.Group();
   const geo = new THREE.ConeGeometry(0.17, 1.7, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.85);
   const core = new THREE.Mesh(geo, coreMat);
   core.scale.set(0.5, 0.5, 0.55);
   g.add(new THREE.Mesh(geo, flameMat), core);
-  g.position.set(x, 0.34, 2.2);
+  g.userData.side = side;
   g.visible = false;
   body.add(g);
   return g;
@@ -181,26 +183,28 @@ let emitAcc = 0;
 function emitContinuous(speed) {
   const px = player.position.x;
   if (state.nitroActive) {
-    for (const x of [-0.42, 0.42]) {
+    const { x: ex, y, z, scale } = exhaust();
+    for (const x of [-ex, ex]) {
       glow.emit({
-        x: px + x + rand(-0.08, 0.08), y: 0.36, z: 3, vx: rand(-0.6, 0.6), vy: rand(0, 0.8), vz: 6 - speed * 0.75,
-        r: 0.5, g: 1.2, b: 3, size: rand(0.12, 0.3), life: rand(0.05, 0.14), alpha: 0.7,
+        x: px + x + rand(-0.08, 0.08), y: y + 0.02, z: z + 0.8 * scale, vx: rand(-0.6, 0.6), vy: rand(0, 0.8), vz: 6 - speed * 0.75,
+        r: 0.5, g: 1.2, b: 3, size: rand(0.12, 0.3) * scale, life: rand(0.05, 0.14), alpha: 0.7,
       });
     }
   }
   // a badly damaged car trails smoke from the bonnet
   if (state.health <= HEALTH_MAX * 0.3 && Math.random() < 0.4) {
     smoke.emit({
-      x: px + rand(-0.4, 0.4), y: 0.95, z: -1.3, vx: rand(-0.5, 0.5), vy: rand(1.2, 2.4), vz: -speed * 0.75,
+      x: px + rand(-0.47, 0.47) * state.box.halfW, y: 0.95, z: -0.65 * state.box.halfL, vx: rand(-0.5, 0.5), vy: rand(1.2, 2.4), vz: -speed * 0.75,
       r: 0.2, g: 0.2, b: 0.23, size: rand(0.4, 0.7), grow: 1.6, life: rand(0.4, 0.8), alpha: 0.3,
     });
   }
   const skidding = state.braking && state.speed > 24;
   if (!skidding && state.oilTimer <= 0 && !(state.crashing && state.speed > 6)) return;
-  for (const x of [-0.8, 0.8]) {
+  const tyre = state.box.halfW - 0.05;
+  for (const x of [-tyre, tyre]) {
     if (Math.random() < 0.45) continue;
     smoke.emit({
-      x: px + x, y: 0.25, z: 1.5, vx: rand(-1, 1), vy: rand(0.4, 1.4), vz: -speed * 0.55,
+      x: px + x, y: 0.25, z: 0.75 * state.box.halfL, vx: rand(-1, 1), vy: rand(0.4, 1.4), vz: -speed * 0.55,
       r: 0.42, g: 0.42, b: 0.5, size: rand(0.5, 0.9), grow: 2.4, life: rand(0.35, 0.8), alpha: 0.22,
     });
   }
@@ -212,9 +216,11 @@ export function updateEffects(dt, move, height) {
   const boost = clamp((state.nitroMul - 1) / (state.nitroBoost - 1), 0, 1);
   const driving = state.running && state.countdown <= 0;
 
+  const { x, y, z, scale } = exhaust();
   for (const f of flames) {
+    f.position.set(x * f.userData.side, y, z);
     f.visible = boost > 0.04 && driving;
-    f.scale.set(0.8 + boost * 0.5, 0.8 + boost * 0.5, boost * rand(0.75, 1.25) + 0.01);
+    f.scale.set(0.8 + boost * 0.5, 0.8 + boost * 0.5, boost * rand(0.75, 1.25) + 0.01).multiplyScalar(scale);
   }
 
   emitAcc += dt;

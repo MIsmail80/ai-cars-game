@@ -2,7 +2,7 @@
 //  Game state — single source of truth + persistence helpers
 // ============================================================
 
-import { HEALTH_MAX } from './config.js';
+import { HEALTH_MAX, PLAYER_BOX } from './config.js';
 
 export const state = {
   menu: 'car',         // menu screen on show while not running: 'car' | 'driver'
@@ -27,6 +27,7 @@ export const state = {
   targetLane: 1,
   laneX: 0,
   lateralVel: 0,
+  box: PLAYER_BOX,     // hitbox of the chosen car
 
   score: 0,
   best: Number(localStorage.getItem('nightRacerBest') || 0),
