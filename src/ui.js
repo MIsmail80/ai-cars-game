@@ -4,7 +4,7 @@
 
 import { state, resetState, saveBest } from './state.js';
 import { resetRoad } from './road.js';
-import { CAR_MODELS, CAR_COLORS } from './config.js';
+import { CAR_MODELS, CAR_COLORS, BLACK_PAINT } from './config.js';
 import { TRACKS, track, trackIdx, setTrack } from './tracks.js';
 import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
 import { showCar, setGaragePaint } from './garage.js';
@@ -218,7 +218,8 @@ const glossBtn = $('glossToggle'), qualityBtn = $('qualityToggle');
 
 function refreshPickers() {
   const color = CAR_COLORS[carColorIdx];
-  document.documentElement.style.setProperty('--accent', `#${color.toString(16).padStart(6, '0')}`);
+  const accent = color === BLACK_PAINT ? 0xc4cad6 : color; // black would vanish on the dark menu
+  document.documentElement.style.setProperty('--accent', `#${accent.toString(16).padStart(6, '0')}`);
   setGaragePaint(color, carGloss);
   colorButtons.forEach((el, i) => el.classList.toggle('selected', i === carColorIdx));
   modeButtons.forEach(el => el.classList.toggle('active', el.dataset.mode === getTimeMode()));

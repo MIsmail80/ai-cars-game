@@ -8,13 +8,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wheelGeometry, wheelMat, tailMat, brakeMat } from './car.js';
 import { buildMotorcycle } from './motorcycle.js';
+import { buildCoupe, buildStockCar, buildWedge, toyWheel } from './toyCars.js';
 
-const BUILDERS = { motorcycle: buildMotorcycle }; // models made in code
+const BUILDERS = { motorcycle: buildMotorcycle, stockCar: buildStockCar, wedge: buildWedge, coupe: buildCoupe }; // models made in code
 
 const loader = new GLTFLoader();
 const templates = new Map(); // model id → Promise<template>
 
 // Load once, then normalize: def.length units long, facing -Z, centred, on the ground
+// (a builder that already works in world units sets userData.ready)
 function loadTemplate(def) {
   if (!templates.has(def.id)) {
     const source = def.build ? Promise.resolve().then(BUILDERS[def.build]) : loader.loadAsync(def.file).then(gltf => gltf.scene);
@@ -22,11 +24,13 @@ function loadTemplate(def) {
       const wrapper = new THREE.Group();
       wrapper.add(model);
       wrapper.rotation.y = def.rotationY ?? 0;
-      const size = new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3());
-      wrapper.scale.setScalar(def.length / size.z);
-      const bounds = new THREE.Box3().setFromObject(wrapper);
-      const center = bounds.getCenter(new THREE.Vector3());
-      wrapper.position.set(-center.x, -bounds.min.y, -center.z);
+      if (!model.userData.ready) {
+        const size = new THREE.Box3().setFromObject(wrapper).getSize(new THREE.Vector3());
+        wrapper.scale.setScalar(def.length / size.z);
+        const bounds = new THREE.Box3().setFromObject(wrapper);
+        const center = bounds.getCenter(new THREE.Vector3());
+        wrapper.position.set(-center.x, -bounds.min.y, -center.z);
+      }
       model.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.castShadow = true;
@@ -55,6 +59,7 @@ export async function createRig(def, envMap) {
     const own = (mat) => {
       if (!clones.has(mat)) {
         const copy = mat.clone();
+        copy.onBeforeCompile = mat.onBeforeCompile; // clone() leaves it out
         copy.envMap = envMap;
         clones.set(mat, copy);
         owned.push(copy);
@@ -81,8 +86,8 @@ export async function createRig(def, envMap) {
   }
 
   if (def.wheels) {
-    const { radius, width, x, front, rear } = def.wheels;
-    const geo = wheelGeometry(radius, width);
+    const { radius, width, x, front, rear, rim } = def.wheels;
+    const geo = rim === undefined ? wheelGeometry(radius, width) : toyWheel(radius, width, def.wheels);
     owned.push(geo);
     for (const [px, pz] of [[-x, front], [x, front], [-x, rear], [x, rear]]) {
       const pivot = new THREE.Group();
@@ -101,7 +106,7 @@ export async function createRig(def, envMap) {
     setPaint(hex, gloss) {
       for (const p of paints) {
         p.color.set(hex);
-        if (def.bike) { // plastic, not car paint
+        if (def.plastic) { // a toy, not car paint
           p.roughness = gloss ? 0.12 : 0.38;
           p.envMapIntensity = gloss ? 1.2 : 0.7;
           continue;

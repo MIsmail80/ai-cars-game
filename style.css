@@ -270,8 +270,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .group-title { font-size: 14px; color: var(--muted); margin-bottom: 8px; text-align: start; }
 .row { display: flex; gap: 8px; }
 
-.color-picker { display: flex; gap: 8px; }
-.color-swatch { width: 26px; height: 26px; border-radius: 50%; background: var(--c); border: 4px solid #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.color-picker { display: flex; gap: min(8px, 1.7vw); } /* all the colours fit in one row on a phone */
+.color-swatch { width: min(26px, 6.6vw); height: min(26px, 6.6vw); border-radius: 50%; background: var(--c); border: 4px solid #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
 .color-swatch:hover { transform: scale(1.12); }
 .color-swatch.selected { box-shadow: 0 0 0 2px #fff; }
 

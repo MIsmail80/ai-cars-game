@@ -34,6 +34,11 @@ models/Maryam_track/
 # Photos of the toy motorcycle src/motorcycle.js is modelled on - kept locally only
 models/motorcycle/
 
+# Photos of the toy cars src/toyCars.js is modelled on - kept locally only
+models/car1/
+models/car2/
+models/car3/
+
 # Family photos the characters are modelled on - kept locally only
 models/Anas/
 models/Maryam/

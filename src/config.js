@@ -23,11 +23,13 @@ export const STEER_HOLD_TIME = 0.28;
 //   paint             (optional) regex of mesh or material names the colour picker tints
 //   hide              (optional) regex of mesh names to hide
 //   wheels            (optional) procedural spinning wheels; leave out to keep the model's own (static)
+//                     rim colour + spokes + tread: toy wheels instead of the traffic ones
 //   tail              (optional) pair of brake lights; brakeOnly: hidden until the brakes are on
 //   color             (optional) index in CAR_COLORS it starts with
 //   width             (optional) width of its shadow
 //   box               (optional) hitbox half extents, PLAYER_BOX if left out
 //   exhaust           (optional) where the nitro flames come out (mirrored to both sides)
+//   plastic           (optional) shiny plastic instead of metallic paint
 //   bike              (optional) leans into turns and lifts a wheel instead of rolling like a car
 //   credit            (optional) attribution shown in the garage
 export const CAR_MODELS = [
@@ -57,11 +59,54 @@ export const CAR_MODELS = [
     width: 0.76,
     box: { halfW: 0.35, halfL: 0.97 },
     exhaust: { x: 0.228, y: 0.724, z: 0.98, scale: 0.5 },
+    plastic: true,
     bike: true,
+  },
+  {
+    id: 'wasp',
+    brand: 'WASP',
+    name: 'THUNDER 77',
+    build: 'stockCar',
+    length: 4.4,
+    paint: /^Paint$/,
+    wheels: { radius: 0.35, width: 0.26, x: 0.79, front: -1.32, rear: 1.32, rim: 0xc3c8d2, spokes: 5 },
+    tail: { x: 0.62, y: 0.815, z: 2.15, w: 0.34, h: 0.06, brakeOnly: true },
+    color: 9,
+    exhaust: { x: 0.3, y: 0.2, z: 2.32, scale: 0.9 },
+    plastic: true,
+  },
+  {
+    id: 'scorpion',
+    brand: 'SCORPION',
+    name: 'CRAZY 54',
+    build: 'wedge',
+    length: 4.4,
+    paint: /^Paint$/,
+    wheels: { radius: 0.35, width: 0.28, x: 0.82, front: -1.36, rear: 1.42, rim: 0x8b909c, spokes: 9 },
+    tail: { x: 0.62, y: 0.73, z: 2.13, w: 0.4, h: 0.05, brakeOnly: true },
+    color: 6,
+    width: 1.9,
+    exhaust: { x: 0.14, y: 0.31, z: 2.24, scale: 0.9 },
+    plastic: true,
+  },
+  {
+    id: 'panther',
+    brand: 'PANTHER',
+    name: 'MIDNIGHT',
+    build: 'coupe',
+    length: 3.9, // short and tall, like the toy
+    paint: /^Paint$/,
+    wheels: { radius: 0.38, width: 0.28, x: 0.88, front: -1.1, rear: 1.05, rim: 0x4a4d57, spokes: 6, tread: true },
+    tail: { x: 0.58, y: 0.585, z: 1.84, w: 0.28, h: 0.08, brakeOnly: true },
+    color: 10,
+    box: { halfW: 0.85, halfL: 1.8 },
+    exhaust: { x: 0.4, y: 0.24, z: 1.96, scale: 0.9 },
+    plastic: true,
   },
 ];
 
-export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff, 0x1e9bff];
+export const BLACK_PAINT = 0x141418;
+export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff, 0x1e9bff, 0xffc400, BLACK_PAINT];
 
 export const ENEMY_COLORS = [0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00];
 
