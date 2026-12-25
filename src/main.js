@@ -21,12 +21,15 @@ import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateEffects, crashBurst } from './effects.js';
 import { updateNitro, updateHud, banner } from './hud.js';
 import { renderFrame } from './postfx.js';
-import { updateGarage } from './garage.js';
+import { garageScene, garageCamera, updateGarage } from './garage.js';
+import { dressingScene, dressingCamera, updateDressingRoom } from './dressingRoom.js';
 import { gameOver } from './ui.js'; // also registers start/restart/pause/mute listeners
 import { t } from './i18n.js';
 import { Sound } from '../sound.js';
 
 const clock = new THREE.Clock();
+const garage = { scene: garageScene, camera: garageCamera };
+const dressingRoom = { scene: dressingScene, camera: dressingCamera };
 const CRASH_TIME = 1.5; // real seconds of slow motion before the results screen
 
 // ---------- Spawning ----------
@@ -161,10 +164,11 @@ function animate() {
     return;
   }
 
-  // main menu: the car-select studio replaces the road
+  // main menu: a studio (cars or drivers) replaces the road
   if (!state.running && !state.ended) {
-    updateGarage(dt);
-    renderFrame(true);
+    if (state.menu === 'driver') updateDressingRoom(dt);
+    else updateGarage(dt);
+    renderFrame(state.menu === 'driver' ? dressingRoom : garage);
     return;
   }
 

@@ -1,6 +1,7 @@
 // ============================================================
 //  Garage — the car-select studio: spotlit car on a mirror floor
 //  Its own scene and camera; postfx.js renders it while the menu is open.
+//  The dressing room (dressingRoom.js) shares its reflections and floor.
 // ============================================================
 
 import * as THREE from 'three';
@@ -17,7 +18,7 @@ garageScene.background = new THREE.Color(0x000000);
 export const garageCamera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
 // ---------- Neutral studio reflections ----------
-const studioEnv = (() => {
+export const studioEnv = (() => {
   const env = new THREE.Scene();
   const panel = (w, h, d, power, x, y, z) => {
     const m = new THREE.Mesh(
@@ -54,7 +55,7 @@ spot(0xffffff, 14, 3, 1.8, 9, 0.5);       // low front fill
 garageScene.add(new THREE.HemisphereLight(0xffffff, 0x0a0a0c, 0.35));
 
 // ---------- Mirror floor: pool of light + reflection that fades out ----------
-const floor = new Reflector(new THREE.PlaneGeometry(40, 40), {
+export const createFloor = () => new Reflector(new THREE.PlaneGeometry(40, 40), {
   textureWidth: 1024,
   textureHeight: 1024,
   shader: {
@@ -93,6 +94,7 @@ const floor = new Reflector(new THREE.PlaneGeometry(40, 40), {
       }`,
   },
 });
+const floor = createFloor();
 floor.rotation.x = -Math.PI / 2;
 garageScene.add(floor);
 

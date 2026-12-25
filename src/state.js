@@ -5,6 +5,7 @@
 import { HEALTH_MAX } from './config.js';
 
 export const state = {
+  menu: 'car',         // menu screen on show while not running: 'car' | 'driver'
   running: false,
   paused: false,
   countdown: 0,        // seconds left before the race goes live

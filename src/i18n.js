@@ -20,6 +20,11 @@ const LANGS = {
       glossy: 'طلاء لامع', matte: 'طلاء مطفي',
       start: 'ابدأ السباق', bestScore: 'أفضل نتيجة', longestRun: 'أطول جولة',
       modelBy: 'الموديل بواسطة',
+      chooseDriver: 'اختر المتسابق', driver: 'المتسابق', outfit: 'اللبس', done: 'تم', back: 'رجوع',
+      prevDriver: 'المتسابق السابق', nextDriver: 'المتسابق التالي', dragToTurn: 'اسحب الشخصية عشان تلفها',
+      driver_anas: 'أنس', driver_maryam: 'مريم',
+      outfit_champion: 'بدلة البطل', outfit_lightning: 'بدلة البرق', outfit_pit: 'فريق الصيانة', outfit_street: 'جاكيت الشارع',
+      outfit_rose: 'بدلة القلوب', outfit_galaxy: 'بدلة النجوم', outfit_mechanic: 'سالوبيت الورشة', outfit_paddock: 'جاكيت وتنورة',
       settings: 'الإعدادات', language: 'اللغة', timeOfDay: 'وقت الجولة',
       night: 'ليل', day: 'نهار', cycle: 'دورة',
       graphics: 'الرسوم', highQuality: 'جودة عالية', lowQuality: 'جودة منخفضة',
@@ -54,6 +59,11 @@ const LANGS = {
       glossy: 'Glossy paint', matte: 'Matte paint',
       start: 'Start race', bestScore: 'Best score', longestRun: 'Longest run',
       modelBy: 'Model by',
+      chooseDriver: 'Choose your driver', driver: 'Driver', outfit: 'Outfit', done: 'Done', back: 'Back',
+      prevDriver: 'Previous driver', nextDriver: 'Next driver', dragToTurn: 'Drag the driver to turn them',
+      driver_anas: 'Anas', driver_maryam: 'Maryam',
+      outfit_champion: 'Champion suit', outfit_lightning: 'Lightning suit', outfit_pit: 'Pit crew', outfit_street: 'Street jacket',
+      outfit_rose: 'Hearts suit', outfit_galaxy: 'Galaxy suit', outfit_mechanic: 'Garage overalls', outfit_paddock: 'Jacket and skirt',
       settings: 'Settings', language: 'Language', timeOfDay: 'Time of day',
       night: 'Night', day: 'Day', cycle: 'Cycle',
       graphics: 'Graphics', highQuality: 'High quality', lowQuality: 'Low quality',
@@ -102,10 +112,14 @@ function applyLang() {
   }
 }
 
+const listeners = [];
+export const onLangChange = fn => listeners.push(fn);
+
 export function setLang(id) {
   lang = id;
   localStorage.setItem(STORAGE_KEY, id);
   applyLang();
+  for (const fn of listeners) fn();
 }
 
 applyLang();

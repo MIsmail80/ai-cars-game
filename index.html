@@ -36,6 +36,7 @@
       </div>
     </div>
 
+    <img id="hudFace" data-driver-face alt="" />
     <div id="health" role="img" data-i18n-title="health" dir="ltr">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.6 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.5 1.8c0 3.6-2.5 7.2-9.5 12.1z" /></svg>
       <div class="health-track"><div id="healthBar"></div></div>
@@ -124,6 +125,12 @@
         </button>
       </div>
 
+      <button id="driverBtn" data-i18n-title="chooseDriver">
+        <img data-driver-face alt="" />
+        <span><small data-i18n="driver">المتسابق</small><b data-driver-name></b></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+      </button>
+
       <button id="startBtn" class="primary"><span data-i18n="start">ابدأ السباق</span></button>
       <p class="garage-best"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> &nbsp;·&nbsp; <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
     </div>
@@ -162,9 +169,36 @@
     </div>
   </div>
 
+  <!-- ========== Driver select ========== -->
+  <div id="driverScreen" class="hidden">
+    <button id="driverBack" class="icon-btn cut" data-i18n-title="back">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
+    </button>
+    <div class="driver-controls">
+      <h1 class="garage-title" data-i18n="chooseDriver">اختر المتسابق</h1>
+      <div class="car-select" dir="ltr">
+        <button id="prevDriver" class="icon-btn cut" data-i18n-title="prevDriver">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+        </button>
+        <div class="car-info" aria-live="polite">
+          <div id="driverName"></div>
+          <div id="driverCount"></div>
+        </div>
+        <button id="nextDriver" class="icon-btn cut" data-i18n-title="nextDriver">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+      <p class="group-title" data-i18n="outfit">اللبس</p>
+      <div id="outfits"></div>
+      <button id="driverDone" class="primary"><span data-i18n="done">تم</span></button>
+      <p class="garage-best" data-i18n="dragToTurn">اسحب الشخصية عشان تلفها</p>
+    </div>
+  </div>
+
   <!-- ========== Results ========== -->
   <div id="gameover" class="overlay side hidden">
     <div class="panel">
+      <img class="result-face" data-driver-face alt="" />
       <p class="subtitle" data-i18n="runOver">انتهت الجولة</p>
       <div id="finalScore">0</div>
       <p id="newBest" class="newbest hidden" data-i18n="newBest">🏆 رقم قياسي جديد!</p>

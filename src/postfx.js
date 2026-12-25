@@ -9,7 +9,6 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { renderer, scene, camera, moonLight } from './scene.js';
 import { getDayFactor } from './daynight.js';
-import { garageScene, garageCamera } from './garage.js';
 
 let quality = localStorage.getItem('nightRacerQuality') === 'low' ? 'low' : 'high';
 export const getQuality = () => quality;
@@ -38,14 +37,15 @@ export function setQuality(q) {
 }
 
 // Low quality skips the composer; materials then tone-map directly to screen.
-export function renderFrame(garage = false) {
-  renderPass.scene = garage ? garageScene : scene;
-  renderPass.camera = garage ? garageCamera : camera;
+// studio: { scene, camera } of a menu screen, drawn instead of the road
+export function renderFrame(studio = null) {
+  renderPass.scene = studio?.scene ?? scene;
+  renderPass.camera = studio?.camera ?? camera;
   if (quality === 'low') {
     renderer.render(renderPass.scene, renderPass.camera);
     return;
   }
-  bloom.strength = garage ? 0.15 : 0.55 - getDayFactor() * 0.4;
+  bloom.strength = studio ? 0.15 : 0.55 - getDayFactor() * 0.4;
   composer.render();
 }
 

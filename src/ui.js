@@ -8,6 +8,7 @@ import { CAR_MODELS, CAR_COLORS } from './config.js';
 import { TRACKS, track, trackIdx, setTrack } from './tracks.js';
 import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
 import { showCar, setGaragePaint } from './garage.js';
+import './driverSelect.js'; // the driver screen and portraits wire themselves up
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';

@@ -88,11 +88,21 @@ html, body {
 #comboBar { height: 100%; background: #ffd75e; transform-origin: center; }
 
 /* ---------- Health ---------- */
+#hudFace {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 16px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
 #health {
   --hp: #3dff9a;
   position: absolute;
-  top: max(20px, env(safe-area-inset-top));
-  left: 18px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 18px);
+  left: 86px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -317,7 +327,7 @@ kbd {
 .logo span { display: block; margin-top: 8px; font-size: 15px; letter-spacing: 0.3em; }
 .garage-title { margin-top: 26px; font-size: 32px; font-weight: 900; }
 
-.garage-controls { width: min(40vw, 620px); margin: auto 0; padding-top: 4vh; }
+.garage-controls { width: min(40vw, 620px); margin: auto 0; padding-top: 1vh; }
 .car-select { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .car-select .icon-btn { width: 62px; height: 62px; }
 .car-select .icon-btn svg { width: 28px; stroke-width: 2.6; }
@@ -326,12 +336,12 @@ kbd {
 #carName { margin-top: 10px; font-size: clamp(16px, 1.7vw, 26px); font-weight: 800; }
 #carCount { margin-top: 6px; font-size: 14px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-#carPaint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; margin: 3.5vh 0; }
+#carPaint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; margin: 2.5vh 0; }
 #carPaint .chip { flex: none; padding: 6px 14px; }
 /* ---------- Track select ---------- */
-.track-select { display: flex; align-items: center; gap: 12px; margin-bottom: 3.5vh; }
+.track-select { display: flex; align-items: center; gap: 12px; margin-bottom: 2vh; }
 .track-select .icon-btn { width: 46px; height: 46px; }
-#trackCard { position: relative; flex: 1; min-width: 0; height: clamp(84px, 15vh, 130px); overflow: hidden; border: 1px solid var(--line); border-radius: 2px; background: #0d0f12; }
+#trackCard { position: relative; flex: 1; min-width: 0; height: clamp(76px, 12.5vh, 130px); overflow: hidden; border: 1px solid var(--line); border-radius: 2px; background: #0d0f12; }
 #trackThumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 #trackCard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0, 0, 0, 0.8)); }
 #trackCard span, #trackCard b { position: absolute; z-index: 1; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
@@ -339,7 +349,27 @@ kbd {
 #trackCount { right: 12px; bottom: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #trackName { left: 12px; bottom: 6px; font-size: clamp(18px, 1.7vw, 26px); }
 
-#overlay .primary { height: clamp(58px, 10vh, 92px); font-size: clamp(22px, 2vw, 32px); }
+#driverBtn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 2.5vh;
+  padding: 6px 14px 6px 6px;
+  direction: ltr;
+  text-align: left;
+  background: #0d0f12;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+#driverBtn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, #0d0f12); }
+#driverBtn img { width: clamp(52px, 8vh, 72px); aspect-ratio: 1; border-radius: 2px; }
+#driverBtn span { flex: 1; }
+#driverBtn small { display: block; font-size: 13px; color: var(--muted); }
+#driverBtn b { font-size: clamp(18px, 1.7vw, 26px); }
+#driverBtn svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+
+#overlay .primary, #driverScreen .primary { height: clamp(58px, 10vh, 92px); font-size: clamp(22px, 2vw, 32px); }
 .garage-best { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
 .garage-best b { color: var(--text); }
 #overlay .credits { margin: 0; }
@@ -349,6 +379,34 @@ kbd {
 #fade { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
 #fade.run { animation: fade 0.9s ease-out; }
 @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+
+/* ---------- Driver select ---------- */
+/* controls on the left, driver on the right, in any language */
+#driverScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  padding: 26px 3.2vw max(16px, env(safe-area-inset-bottom));
+  cursor: grab;
+}
+#driverScreen:active { cursor: grabbing; }
+#driverBack { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; }
+.driver-controls { width: min(40vw, 620px); cursor: default; }
+.driver-controls .garage-title { margin: 0 0 2.5vh; text-align: center; }
+#driverName { font-size: clamp(36px, 4.6vw, 70px); font-style: normal; font-weight: 900; line-height: 1.15; }
+#driverCount { margin-top: 2px; font-size: 14px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.driver-controls .group-title { margin-top: 2.5vh; text-align: center; }
+#outfits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 3vh; }
+.outfit { display: flex; flex-direction: column; overflow: hidden; min-width: 0; background: #0d0f12; border: 1px solid var(--line); border-radius: 2px; }
+.outfit:hover { border-color: rgba(255, 255, 255, 0.5); }
+.outfit.selected { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.outfit img { width: 100%; height: clamp(90px, 25vh, 230px); object-fit: cover; background: #14161b; }
+.outfit img:not([src]) { visibility: hidden; }
+.outfit span { padding: 7px 4px; font-size: 13px; line-height: 1.25; }
+.outfit.selected span { font-weight: 700; }
 
 /* touch-only: hold to boost */
 #nitroBtn {
@@ -371,6 +429,7 @@ kbd {
 /* ---------- Results ---------- */
 #finalScore { font-size: 72px; font-weight: 900; line-height: 1; }
 #gameover .subtitle { margin: 0 0 6px; }
+.result-face { width: 84px; height: 84px; margin-bottom: 8px; border-radius: 50%; border: 2px solid var(--accent); }
 .newbest { color: #ffd75e; font-size: 19px; font-weight: 700; margin-top: 8px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; margin: 22px 0; }
 .stats b { display: block; font-size: 23px; }
@@ -390,7 +449,17 @@ kbd {
   .track-select { margin-bottom: 12px; }
   #trackCard { height: 72px; }
   #gauge { width: 140px; height: 140px; left: 10px; }
-  #health { left: 12px; width: 104px; gap: 6px; }
+  #driverScreen { align-items: flex-end; padding: 16px 16px max(12px, env(safe-area-inset-bottom)); }
+  .driver-controls { width: 100%; }
+  .driver-controls .garage-title { margin-bottom: 4px; }
+  #driverName { font-size: 32px; }
+  .driver-controls .group-title { margin: 6px 0; }
+  #outfits { gap: 8px; margin-bottom: 12px; }
+  .outfit img { height: 100px; }
+  .outfit span { font-size: 12px; }
+  #driverBtn { margin-bottom: 12px; }
+  #hudFace { left: 12px; width: 46px; height: 46px; }
+  #health { top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: 12px; width: 84px; gap: 6px; }
   #healthValue { display: none; }
   #speed { font-size: 36px; }
   .nitro-label { bottom: 14px; }
@@ -413,6 +482,17 @@ kbd {
   #carCount { margin-top: 0; }
   #carPaint { margin: 8px 0; gap: 8px 14px; }
   .track-select { margin-bottom: 8px; }
+  #driverBtn { margin-bottom: 8px; padding: 3px 12px 3px 3px; }
+  #driverBtn img { width: 40px; }
+  #driverBtn small { display: none; }
+  .driver-controls .garage-title { margin-bottom: 4px; }
+  .driver-controls .car-select .icon-btn { width: 46px; height: 46px; }
+  #driverName { font-size: 28px; }
+  #driverCount, .driver-controls .group-title { display: none; }
+  #outfits { margin: 8px 0; }
+  .outfit img { height: 100px; }
+  .outfit span { padding: 4px; font-size: 12px; }
+  .result-face { display: none; }
   .track-select .icon-btn { height: 40px; }
   #trackCard { height: 52px; }
   #trackLabel { display: none; }
@@ -427,7 +507,7 @@ kbd {
   #score { font-size: 38px; }
 }
 @media (max-height: 420px) {
-  .garage-title { display: none; }
+  .garage-title, #overlay .garage-best { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .popup, #banner.show { animation-timing-function: linear; }
