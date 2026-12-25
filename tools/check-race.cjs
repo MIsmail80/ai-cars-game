@@ -114,7 +114,7 @@ function checkImpacts(state, resetState, LANES, t) {
     .replace(/^import .*;$/gm,'').replace(/^export /gm,'');
   const context = {
     state, enemies, obstacles, collectibles, LANES, t, nearMissEl: {}, retire() {},
-    player: { position: { x: 0, z: 0 } },
+    player: { position: { x: 0, z: 0 } }, vehicle: {},
     award: (message, coins) => alerts.push({ message, coins }),
     Sound: { noise() {}, nearMiss() {}, collect() {} },
   };
@@ -246,6 +246,21 @@ function checkImpacts(state, resetState, LANES, t) {
   assert.equal(checkCollisions(0), true);
   assert.equal(state.health, 0);
   resetState();
+  context.vehicle.motorcycle = true;
+  enemies[0] = car(0, -.5, 1.4);
+  checkCollisions(0);
+  assert.equal(state.health, 100, 'motorcycle fits through a narrower gap');
+  checkNearMiss();
+  enemies[0].position.z = 3.2;
+  checkNearMiss();
+  assert.equal(state.nearMissCount, 1);
+  enemies[0] = car(-2.8, -3.3);
+  checkCollisions(0);
+  assert.equal(state.health, 100);
+  enemies[0] = car(-2.5, -2.8);
+  checkCollisions(0);
+  assert(state.health < 100, 'front wheel reaches traffic');
+  resetState();
   console.log('Weighted hits, recovery, repeat contact, zero health, repairs and pickups passed');
 }
 
@@ -265,8 +280,14 @@ async function checkGarage(vehicles, language) {
   await Promise.resolve();
   assert.equal(dom['#startBtn'].disabled, false);
   await dom['#next'].onclick();
+  assert.equal(dom['#modelName'].textContent, 'Pop Moto');
+  assert.equal(dom['#startBtn'].hidden, false);
+  assert.equal(dom['#startBtn'].disabled, false);
+  assert.equal(dom['#buyBtn'].hidden, true);
+  assert.deepEqual(saved(), {...profile, car:3}, 'free motorcycle selected without spending coins');
+  await dom['#next'].onclick();
   assert.equal(dom['#startBtn'].hidden, true);
-  assert.deepEqual(saved(), profile, 'preview does not spend or equip');
+  assert.deepEqual(saved(), {...profile, car:3}, 'preview does not spend or equip');
   assert.equal(dom['#buyBtn'].disabled, false);
   dom['#buyBtn'].onclick();
   await Promise.resolve();

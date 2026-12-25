@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { camera, renderer } from './scene.js';
 import { roadState, roadCenterX, roadPitch } from './road.js';
-import { player } from './player.js';
+import { player, vehicle } from './player.js';
 import { state } from './state.js';
 
 let mode = 0, follow = 0, roll = 0;
@@ -25,7 +25,7 @@ export function updateCamera(dt) {
   follow = damp(follow, state.offset * .66, 7, dt);
   const center = roadCenterX(0);
   camera.position.set(hood ? player.position.x : THREE.MathUtils.lerp(center + follow, player.position.x, portrait),
-    [3.35, 4.9, 1.45][mode], [7.6, 10, -.85][mode]);
+    [3.35, 4.9, vehicle.motorcycle ? 1.36 : 1.45][mode], [7.6, 10, vehicle.motorcycle ? -.42 : -.85][mode]);
   camera.position.y += Math.sin(state.elapsed * 13) * speed * .014;
   const slope = Math.tan(roadPitch(0));
   camera.position.y -= camera.position.z * slope;

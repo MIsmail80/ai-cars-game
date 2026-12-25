@@ -85,7 +85,9 @@ async function loadModel(entry) {
   const bounds = new THREE.Box3().setFromObject(shell, true);
   const length = bounds.max.z - bounds.min.z;
   if (!(length > 0)) throw Error('Empty car model');
-  shell.scale.setScalar(4.4 / length);
+  // The crouched rider's helmet should be level with a sedan roof (1.55).
+  const roadLength = entry.motorcycle ? 1.85 : 4.4;
+  shell.scale.setScalar(roadLength / length);
   bounds.setFromObject(shell, true);
   const center = bounds.getCenter(new THREE.Vector3());
   shell.position.set(-center.x, -bounds.min.y, -center.z);
@@ -109,7 +111,7 @@ async function loadModel(entry) {
     wheels.push(axle);
     if (pivot.position.z < 0) pivots.push(pivot);
   }
-  return { root, shell, paint, wheels, pivots };
+  return { root, shell, paint, wheels, pivots, roadLength, motorcycle: entry.motorcycle };
 }
 
 // Load only browsed models. A slow previous request must never replace a later choice.
@@ -141,6 +143,10 @@ export function resetPlayer() {
   player.rotation.set(0, 0, 0);
   if (vehicle) {
     if (!state.showroom) player.add(vehicle.root);
+    vehicle.root.rotation.z = 0;
+    brakeGlow.position.z = vehicle.motorcycle ? vehicle.roadLength / 2 + .1 : 2.4;
+    headlights.position.z = vehicle.motorcycle ? -vehicle.roadLength / 2 : -2;
+    exhaust.position.set(vehicle.motorcycle ? 0 : -.6, .28, brakeGlow.position.z);
     vehicle.shell.rotation.x = vehicle.shell.rotation.z = 0;
     for (const pivot of vehicle.pivots) pivot.rotation.y = 0;
     for (const wheel of vehicle.wheels) wheel.rotation.x = 0;
@@ -188,8 +194,10 @@ export function updatePlayer(dt) {
   const damp = THREE.MathUtils.damp;
   player.rotation.x = roadPitch(0);
   player.rotation.y = damp(player.rotation.y, -turn - steer, 14, dt);
-  const { shell, wheels, pivots } = vehicle;
-  shell.rotation.z = damp(shell.rotation.z, steer * .32 +
+  const { root, shell, wheels, pivots, motorcycle } = vehicle;
+  // Bank the rider, frame and both axles together toward the new lane.
+  const leaning = motorcycle ? root : shell;
+  leaning.rotation.z = damp(leaning.rotation.z, steer * (motorcycle ? -1.65 : .32) +
     (slippery ? Math.sin(state.elapsed * 14) * .065 : 0), 10, dt);
   shell.rotation.x = damp(shell.rotation.x, braking ? -.038 :
     state.nitroActive ? .035 : accelerating ? .018 : 0, 8, dt);
@@ -200,5 +208,5 @@ export function updatePlayer(dt) {
   const move = state.speed * (state.nitroActive ? state.nitroBoost : 1) * dt;
   const steerAngle = THREE.MathUtils.clamp(-state.lateralVel * 0.02, -0.5, 0.5);
   for (const w of wheels) w.rotation.x -= move / (w.userData.radius || .32);
-  for (const p of pivots) p.rotation.y = steerAngle;
+  for (const p of pivots) p.rotation.y = motorcycle ? steerAngle * .25 : steerAngle;
 }

@@ -43,6 +43,7 @@ const mirror = new THREE.Group();
 mirror.scale.y = -1;
 room.add(mirror);
 let displayed = null, lastColor, lastGloss, dirty = true;
+const parkedAngle = () => vehicle?.motorcycle ? 1.41 : .84;
 let angle = .84;
 let drag;
 stage.onpointerdown = e => {
@@ -52,17 +53,17 @@ stage.onpointerdown = e => {
 };
 stage.onpointermove = e => {
   if (drag?.id !== e.pointerId) return;
-  angle = drag.angle - (e.clientX - drag.x) * 5 / stage.clientWidth;
+  angle = drag.angle + (e.clientX - drag.x) * 5 / stage.clientWidth;
   dirty = true;
 };
 stage.onlostpointercapture = () => drag = null;
-stage.ondblclick = () => { angle = .84; dirty = true; };
+stage.ondblclick = () => { angle = parkedAngle(); dirty = true; };
 window.addEventListener('resize', () => dirty = true);
 document.getElementById('quality').addEventListener('change', () => dirty = true);
 
 function park() {
   displayed = vehicle;
-  angle = .84;
+  angle = parkedAngle();
   room.add(vehicle.root);
   vehicle.root.updateMatrixWorld(true);
   mirror.clear();
@@ -88,11 +89,15 @@ export function renderShowroom() {
   lastColor = carColorIdx;
   lastGloss = carGloss;
   const box = stage.getBoundingClientRect();
-  const height = Math.max(4.95 * innerHeight / box.width, 3.15 * innerHeight / box.height);
+  // Frame the bike independently of its size on the road.
+  const centerY = vehicle.motorcycle ? vehicle.roadLength * .4 : .72;
+  const frameWidth = vehicle.motorcycle ? vehicle.roadLength * 1.28 : 4.95;
+  const frameHeight = vehicle.motorcycle ? vehicle.roadLength * 1.14 : 3.15;
+  const height = Math.max(frameWidth * innerHeight / box.width, frameHeight * innerHeight / box.height);
   const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  camera.position.set(Math.sin(angle), .41, -Math.cos(angle)).normalize().multiplyScalar(distance);
-  camera.position.y += .72;
-  camera.lookAt(0, .72, 0);
+  camera.position.set(Math.sin(angle), vehicle.motorcycle ? .135 : .41, -Math.cos(angle)).normalize().multiplyScalar(distance);
+  camera.position.y += centerY;
+  camera.lookAt(0, centerY, 0);
   camera.setViewOffset(innerWidth, innerHeight,
     (innerWidth - box.width) / 2 - box.left, (innerHeight - box.height) / 2 - box.top,
     innerWidth, innerHeight);

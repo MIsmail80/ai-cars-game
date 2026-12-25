@@ -6,7 +6,7 @@ import { award } from './garage.js';
 // ============================================================
 
 import { state } from './state.js';
-import { player } from './player.js';
+import { player, vehicle } from './player.js';
 import { enemies } from './enemies.js';
 import { obstacles } from './obstacles.js';
 import { collectibles } from './collectibles.js';
@@ -14,9 +14,10 @@ import { retire } from './scene.js';
 import { nearMissEl } from './hud.js';
 import { Sound } from '../sound.js';
 
-const CONTACT_WIDTH = 1.9;
-const CONTACT_LENGTH = 3.6;
-const REAR_WIDTH = 1.3; // Leave the outer corners forgiving during lane changes.
+// Combined clearance from the player's center to traffic and road hazards.
+const car = { width: 1.9, length: 3.6, rear: 1.3, cone: 1.4, coneLength: 2.2, oil: 1.6 };
+const bike = { width: 1.3, length: 2.55, rear: .95, cone: .8, coneLength: 1.15, oil: 1.2 };
+const clearance = () => vehicle.motorcycle ? bike : car;
 
 // Minimum and maximum effects, interpolated by impact speed.
 const impacts = {
@@ -53,12 +54,13 @@ function applyImpact(kind, impactSpeed, dx) {
 }
 
 function contactKind(d, z, dx, previousOffset) {
+  const { length, rear } = clearance();
   // Interpolate the lateral gap when either bumper crossed the contact plane.
-  if (Math.abs(d.previousZ) >= CONTACT_LENGTH) {
-    const plane = Math.sign(d.previousZ) * CONTACT_LENGTH;
+  if (Math.abs(d.previousZ) >= length) {
+    const plane = Math.sign(d.previousZ) * length;
     const fraction = (plane - d.previousZ) / (z - d.previousZ);
     const before = previousOffset - d.previousLaneOffset;
-    if (Math.abs(before + (dx - before) * fraction) < REAR_WIDTH) {
+    if (Math.abs(before + (dx - before) * fraction) < rear) {
       return plane < 0 ? 'rearHit' : 'hitFromBehind';
     }
   }
@@ -66,13 +68,14 @@ function contactKind(d, z, dx, previousOffset) {
 }
 
 export function checkCollisions(previousOffset) {
+  const { width, length, cone, coneLength } = clearance();
   const speed = state.speed * (state.nitroActive ? state.nitroBoost : 1);
   const lateralSpeed = Math.abs(state.lateralVel);
   for (const e of enemies) {
     const d = e.userData;
     const dx = state.offset - d.laneOffset;
     const z = e.position.z;
-    if (Math.abs(dx) >= CONTACT_WIDTH || Math.abs(z) >= CONTACT_LENGTH) {
+    if (Math.abs(dx) >= width || Math.abs(z) >= length) {
       d.touching = false;
       continue;
     }
@@ -90,8 +93,8 @@ export function checkCollisions(previousOffset) {
       d.recoilTime = 1;
     } else if (kind === 'sideHit') {
       const lane = dx < 0
-        ? LANES.findLastIndex(x => x <= d.laneOffset - CONTACT_WIDTH)
-        : LANES.findIndex(x => x >= d.laneOffset + CONTACT_WIDTH);
+        ? LANES.findLastIndex(x => x <= d.laneOffset - width)
+        : LANES.findIndex(x => x >= d.laneOffset + width);
       if (lane >= 0) state.targetLane = lane;
     }
     // Ignore rapid re-contact with the same car while the impact settles.
@@ -103,7 +106,7 @@ export function checkCollisions(previousOffset) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
     if (o.userData.obstacleType !== 'cone') continue;
-    if (Math.abs(o.userData.laneOffset - state.offset) < 1.4 && Math.abs(o.position.z) < 2.2) {
+    if (Math.abs(o.userData.laneOffset - state.offset) < cone && Math.abs(o.position.z) < coneLength) {
       applyImpact('coneHit', speed, state.offset - o.userData.laneOffset);
       retire(o);
       obstacles.splice(i, 1);
@@ -120,7 +123,7 @@ export function checkOilSlicks() {
     if (o.userData.obstacleType !== 'oil') continue;
     const dx = Math.abs(o.position.x - px);
     const dz = Math.abs(o.position.z - pz);
-    if (dx < 1.6 && dz < 1.8 && state.oilTimer <= 0) {
+    if (dx < clearance().oil && dz < 1.8 && state.oilTimer <= 0) {
       state.oilTimer = 1.6; // slippery for a moment
       Sound.oil();
     }
@@ -154,13 +157,14 @@ export function checkCollectibles() {
 }
 
 export function checkNearMiss() {
+  const { width, length } = clearance();
   for (const e of enemies) {
     const d = e.userData;
     if (d.scraped || d.nearMissChecked) continue;
     const dx = Math.abs(d.laneOffset - state.offset);
-    if (dx < 2.8 && dx > CONTACT_WIDTH && Math.abs(e.position.z) < 3) d.closePass = true;
+    if (dx < width + .9 && dx > width && Math.abs(e.position.z) < 3) d.closePass = true;
     // Wait for clearance so a last-second sideswipe never earns a clean pass.
-    if (!d.closePass || e.position.z <= CONTACT_LENGTH) continue;
+    if (!d.closePass || e.position.z <= length) continue;
     d.nearMissChecked = true;
     state.nearMissCount++;
     state.combo = state.comboTime > state.elapsed ? Math.min(5, state.combo + 1) : 1;
