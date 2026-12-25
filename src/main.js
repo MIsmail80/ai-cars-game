@@ -8,6 +8,8 @@ import { award } from './garage.js';
 
 import * as THREE from 'three';
 import { state } from './state.js';
+import { LANES } from './config.js';
+import { crossTarget } from './anasPath.js';
 import { renderFrame } from './effects.js';
 import { renderLoopTraffic } from './maryam.js';
 import { roadState, updateRoadGeometry, updateRoad, updateScenery } from './road.js';
@@ -16,7 +18,7 @@ import { updateCamera, updateCrashShake } from './camera.js';
 import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
 import { obstacles, spawnObstacle, updateObstacles } from './obstacles.js';
 import { collectibles, spawnCollectible, spawnRepair, updateCollectibles } from './collectibles.js';
-import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss } from './collisions.js';
+import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss, hitBall } from './collisions.js';
 import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateNitro, updateHud, levelEl } from './hud.js';
 import { gameOver } from './ui.js'; // also registers start/restart/pause/mute listeners
@@ -28,12 +30,13 @@ const clock = new THREE.Clock();
 function handleSpawning(dt, move) {
   // enemies — interval shrinks with elapsed time
   state.spawnTimer += dt;
-  const interval = Math.max(0.55, state.spawnInterval - state.elapsed * 0.008);
+  const toy = roadState.track === 'anas';
+  const interval = toy ? 2.3 : Math.max(0.55, state.spawnInterval - state.elapsed * 0.008);
   if (state.spawnTimer >= interval) {
     state.spawnTimer = 0;
     spawnEnemy();
     // occasionally spawn a second car in another lane
-    if (Math.random() < 0.35) spawnEnemy();
+    if (!toy && Math.random() < 0.35) spawnEnemy();
   }
 
   // obstacles
@@ -41,7 +44,7 @@ function handleSpawning(dt, move) {
   const obstacleInterval = Math.max(2.2, 5 - state.elapsed * 0.02);
   if (state.obstacleTimer >= obstacleInterval) {
     state.obstacleTimer = 0;
-    spawnObstacle(enemies, move);
+    if (!toy) spawnObstacle(enemies, move);
   }
 
   // collectibles
@@ -75,6 +78,7 @@ function update(dt) {
 
   // world scroll (road geometry, texture, poles)
   const move = state.speed * nitroMul * dt;
+  const previousDistance = state.distance;
   state.distance += move;
   updateRoad(move, dt);
 
@@ -91,8 +95,20 @@ function update(dt) {
   updateObstacles(move);
   updateCollectibles(move, dt);
 
+  if (roadState.track === 'anas') {
+    const result = crossTarget(state, previousDistance, LANES);
+    if (result === 'ball') {
+      hitBall();
+      if (!state.health) return gameOver();
+    } else if (result) {
+      award(t(result), result === 'treasure' ? 5 : 0);
+      if (result === 'boost') Sound.nitro();
+      else Sound.collect();
+    }
+  }
+
   // score & top speed
-  state.score += state.speed * nitroMul * dt * 0.6;
+  state.score += move * 0.6;
   if (state.speed * nitroMul > state.topSpeed) state.topSpeed = state.speed * nitroMul;
 
   // level system (every 500 points)

@@ -55,6 +55,13 @@
     </div>
   </div>
 
+  <div id="hunt" hidden>
+    <div id="word" dir="ltr"><b>A</b><b>N</b><b>A</b><b>S</b></div>
+    <span id="huntHint"></span>
+    <div id="laneHint" dir="ltr"><i></i><i></i><i></i></div>
+    <div id="lapProgress"></div>
+  </div>
+
   <main id="overlay" class="overlay">
     <header class="menu-head" dir="ltr">
       <div class="brand" aria-label="Night Racer">
@@ -131,6 +138,7 @@
       <p data-i18n="steerHelp"></p>
       <p data-i18n="keysHelp"></p>
       <p data-i18n="comboHelp"></p>
+      <p data-i18n="anasHelp"></p>
       <p data-i18n="collisionHelp"></p>
       <p class="credits"><span data-i18n="credit"></span> <a href="https://www.ivanrazza.com/home" target="_blank" rel="noopener">IvOfficial</a> — <a href="https://poly.pizza/m/ZEFWmOPSgh" target="_blank" rel="noopener">Poly Pizza</a> <span data-i18n="license"></span></p>
     </dialog>
@@ -153,6 +161,7 @@
         <div class="stat-box"><span class="stat-label" data-i18n="distance"></span><span id="statDistance" class="stat-value">0</span></div>
         <div class="stat-box"><span class="stat-label" data-i18n="topSpeed"></span><span id="statTopSpeed" class="stat-value">0</span></div>
       </div>
+      <p id="treasureStat" hidden>🧩 <span data-i18n="treasures"></span> <b id="statTreasures">0</b></p>
       <p id="newBest" class="newbest hidden" data-i18n="record"></p>
       <p id="records"></p><button id="home" data-i18n="menu"></button>
       <button id="restartBtn" data-i18n="restart"></button>

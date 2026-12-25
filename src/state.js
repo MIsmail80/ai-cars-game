@@ -21,6 +21,10 @@ export const state = {
   offset: 0,
   lateralVel: 0,
   score: 0,
+  letters: 0,
+  treasures: 0,
+  treasureAt: -1,
+  ballHitAt: -1,
   best: Number(localStorage.getItem('nightRacerBest') || 0),
   bestTime: Number(localStorage.getItem('nightRacerBestTime') || 0),
   spawnTimer: 0,
@@ -58,6 +62,8 @@ export function resetState() {
   state.impactTimer = 0;
   state.speed = state.baseCruise;
   state.score = 0;
+  state.letters = state.treasures = 0;
+  state.treasureAt = state.ballHitAt = -1;
   state.targetLane = 1;
   state.lateralVel = 0;
   state.spawnTimer = -1.2;

@@ -20,7 +20,8 @@ export function updateCamera(dt) {
   const hood = mode === 2;
   const speed = THREE.MathUtils.clamp((state.speed - 15) / 70, 0, 1);
   // Tight bends can push a car in the outer lane off a portrait screen.
-  const portrait = roadState.path ? 1 - THREE.MathUtils.smoothstep(camera.aspect, .55, 1) : 0;
+  const toy = roadState.track === 'anas';
+  const portrait = roadState.path || toy ? 1 - THREE.MathUtils.smoothstep(camera.aspect, .55, 1) : 0;
   follow = damp(follow, state.offset * .66, 7, dt);
   const center = roadCenterX(0);
   camera.position.set(hood ? player.position.x : THREE.MathUtils.lerp(center + follow, player.position.x, portrait),
@@ -28,6 +29,10 @@ export function updateCamera(dt) {
   camera.position.y += Math.sin(state.elapsed * 13) * speed * .014;
   const slope = Math.tan(roadPitch(0));
   camera.position.y -= camera.position.z * slope;
+  if (toy) {
+    camera.position.x -= camera.position.z * (roadCenterX(-10)-center) / 10;
+    if (!hood) camera.position.y += .55;
+  }
   let lift = 0;
   if (roadState.path) {
     const { path, distance } = roadState;

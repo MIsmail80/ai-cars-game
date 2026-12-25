@@ -4,7 +4,7 @@ import { t, onLanguageChange } from './i18n.js';
 // ============================================================
 
 import { state, resetState, saveBest } from './state.js';
-import { resetRoad } from './road.js';
+import { resetRoad, roadState } from './road.js';
 import { resetPlayer, setCarColor, setCarGloss, carColorIdx, carGloss } from './player.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
@@ -117,6 +117,8 @@ export function gameOver() {
   finalScoreEl.textContent = Math.floor(state.score);
 
   // stats
+  document.getElementById('treasureStat').hidden = roadState.track !== 'anas';
+  document.getElementById('statTreasures').textContent = state.treasures;
   document.getElementById('statCars').textContent = state.carsPassed;
   document.getElementById('statDistance').textContent = Math.floor(state.distance);
   document.getElementById('statTopSpeed').textContent = Math.floor(state.topSpeed * 2.4);

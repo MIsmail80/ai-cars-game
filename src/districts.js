@@ -59,7 +59,7 @@ export function districts() {
     activeTrack = track;
     stars.rotation.x = 0;
     sun.visible = !roadState.path;
-    mountainMat.visible = !roadState.path;
+    mountainMat.visible = track === 'neon';
     ground.visible = track === 'neon';
     for (const pole of poles) pole.visible = ground.visible;
     if (track !== 'neon') {

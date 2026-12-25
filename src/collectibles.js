@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z, COLLECTIBLE_TYPES } from './config.js';
-import { roadCenterX, elevation } from './road.js';
+import { nextEvent } from './anasPath.js';
+import { roadCenterX, elevation, roadState } from './road.js';
 import { scene, retire } from './scene.js';
 
 export const collectibles = [];
@@ -70,7 +71,13 @@ function buildCollectible(type) {
 export function spawnCollectible() {
   const lane = LANES[Math.floor(Math.random() * LANES.length)];
   const type = COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
-  addCollectible(type, lane, SPAWN_Z - Math.random() * 60);
+  const z = SPAWN_Z - Math.random() * 60;
+  if (roadState.track === 'anas') {
+    // Keep ordinary pickups clear of the three approach markings.
+    const target = nextEvent(roadState.distance-z-6);
+    if (target.ahead < 28 && LANES[target.lane] === lane) return;
+  }
+  addCollectible(type, lane, z);
 }
 
 export function spawnRepair(enemies, obstacles) {

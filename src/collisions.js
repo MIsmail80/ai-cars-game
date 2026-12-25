@@ -20,11 +20,16 @@ const REAR_WIDTH = 1.3; // Leave the outer corners forgiving during lane changes
 
 // Minimum and maximum effects, interpolated by impact speed.
 const impacts = {
+  ballHit: { damage: [5, 14], loss: [.12, .28], kick: 5, recovery: .35 },
   coneHit: { damage: [4, 10], loss: [.09, .22], kick: 4, recovery: .32 },
   sideHit: { damage: [8, 20], loss: [.18, .38], kick: 8, recovery: .55 },
   hitFromBehind: { damage: [10, 24], loss: [.15, .34], kick: 7, recovery: .6 },
   rearHit: { damage: [16, 40], loss: [.28, .58], kick: 11, recovery: .9 },
 };
+
+export function hitBall() {
+  applyImpact('ballHit', state.speed * (state.nitroActive ? state.nitroBoost : 1), 0);
+}
 
 function applyImpact(kind, impactSpeed, dx) {
   const profile = impacts[kind];

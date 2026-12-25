@@ -3,7 +3,8 @@
 // ============================================================
 
 import { candyPoint } from './candyPath.js';
-import { makeTileTexture, bridgeHeight } from './tiles.js';
+import { makeTileTexture, colors } from './tiles.js';
+import { anasCenter, bridgeHeight } from './anasPath.js';
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH } from './config.js';
 import { gridTex, poles, layoutPoles } from './scene.js';
@@ -23,25 +24,30 @@ export const roadState = {
 export function roadCenterX(z) {
   const d = roadState.distance - z;
   if (roadState.path) return roadState.path(d).x;
-  if (roadState.track === 'anas') return 9 * Math.sin(d * Math.PI / 150) ** 3;
+  if (roadState.track === 'anas') return anasCenter(d);
   return roadState.curveAmp * (
     Math.sin(d * 0.012 + roadState.curvePhase) +
     0.5 * Math.sin(d * 0.005 + roadState.curvePhase * 1.7)
   );
 }
 
+const tileRepeat = ROAD_WIDTH * colors.length;
 let tileTexture;
 export function resetRoad(track = 'neon') {
   roadState.track = track;
   roadState.path = track === 'maryam' ? candyPoint : null;
   road.visible = !roadState.path;
   const toy = track === 'anas';
-  if (toy) tileTexture ??= makeTileTexture();
+  if (toy && !tileTexture) {
+    tileTexture = makeTileTexture();
+    tileTexture.repeat.y = SEGMENT_LENGTH / (30 * tileRepeat);
+  }
   road.material.map = toy ? tileTexture : roadTex;
   road.material.map.offset.y = 0;
   road.material.emissiveMap = toy ? tileTexture : null;
-  road.material.emissive.set(toy ? 0x555555 : 0);
-  road.material.roughness = toy ? .38 : .66;
+  road.material.emissive.set(toy ? 0x444444 : 0);
+  road.material.envMapIntensity = toy ? .42 : .18;
+  road.material.roughness = toy ? .32 : .66;
   road.material.needsUpdate = true;
   roadState.distance = 0;
   roadState.curvePhase = Math.random() * 100;
@@ -158,7 +164,8 @@ export function updateRoad(move, dt) {
   roadState.distance += move;
   if (roadState.path) return;
   if (roadState.track === 'anas') {
-    tileTexture.offset.y = -(roadState.distance % 100) / 100;
+    // Align seams with the 14 m interlocking edge tabs.
+    tileTexture.offset.y = (ROAD_Z_MIN - roadState.distance % tileRepeat) / tileRepeat;
     return;
   }
   gridTex.offset.y -= move / (SEGMENT_LENGTH * 2 / 60);

@@ -92,6 +92,7 @@ function checkLanguages() {
   }
   assert.equal(document.documentElement.dir, 'rtl');
   assert.equal(t('garage'), 'الجراج');
+  assert.equal(t('anas'), 'تراك أنس 🧩 كنز المكعبات');
   assert.equal(t('maryam'), 'تراك مريم 🚀 صاروخ الحلوى');
   assert(!html.includes('data-track="candy"'));
   assert.equal(t('buy', { coins: 10 }), 'شراء مقابل 10 عملات');
@@ -99,6 +100,7 @@ function checkLanguages() {
   select('en');
   assert.equal(document.documentElement.dir, 'ltr');
   assert.equal(t('garage'), 'Garage');
+  assert.equal(t('anas'), 'Anas Track 🧩 Block Treasure');
   assert.equal(t('maryam'), 'Maryam Track 🚀 Candy Rocket');
   for (const key of labels) assert(t(key) && !/\p{Script=Arabic}/u.test(t(key)), key);
   assert.equal(localStorage.getItem('nrLanguage'), 'en');
@@ -118,6 +120,10 @@ function checkImpacts(state, resetState, LANES, t) {
   };
   require('node:vm').runInNewContext(source, context);
   const { checkCollisions, checkNearMiss, checkCollectibles } = context;
+  resetState();
+  context.hitBall();
+  assert(state.health < 100 && state.speed < 45);
+  assert(alerts.pop().message.includes('Ball'));
   const car = (z, previousZ, laneOffset = 0, speed = 25) => ({
     position: { z }, userData: { previousZ, laneOffset, previousLaneOffset: laneOffset, speed }
   });
@@ -320,6 +326,46 @@ function checkCandyPath({candyPoint, period, runs, ramp}) {
   console.log('Candy Rocket loops, jumps, obstacle exclusion zones and continuous repeat passed');
 }
 
+function checkAnas({lapLength, bridgeHeight, anasCenter, nextEvent, crossTarget, events}, state, reset, lanes) {
+  assert.equal(lapLength, 2800);
+  let climbs = 0;
+  for (let d=0; d<lapLength; d++) {
+    if (!bridgeHeight(d) && bridgeHeight(d+1)) climbs++;
+    for (const f of [bridgeHeight, anasCenter]) {
+      assert(Math.abs(f(d)-f(d-lapLength)) < 1e-7);
+      assert(Math.abs(f(d+1)-f(d)) < .4);
+    }
+  }
+  assert.equal(climbs, 4);
+  assert.equal(nextEvent(lapLength-1).ahead, events[0].at+1);
+  reset();
+  const hit = (at, offset, step=1.4) => {
+    state.distance = at-2;
+    state.offset = offset;
+    return crossTarget(state, state.distance-step, lanes);
+  };
+  assert.equal(hit(events[0].at, 0), undefined, 'missed letter');
+  assert.equal(state.letters, 0);
+  for (const e of events) {
+    const lane = lanes[e.lane];
+    const expected = e.type === 'letter' && state.letters === 3 ? 'treasure' : e.type;
+    if (e.type === 'ball') assert.equal(hit(e.at,lanes[(e.lane+1)%3]),undefined);
+    if (e.type === 'boost') { state.nitro = 80; state.speed = 84; }
+    assert.equal(hit(e.at,lane), expected);
+    if (e.type === 'boost') {
+      assert.equal(state.nitro,100);
+      assert.equal(state.speed,state.maxSpeed);
+    }
+    assert.equal(hit(e.at+1.4,lane), undefined, 'no duplicate');
+  }
+  assert.equal(state.treasures,2);
+  assert.equal(state.score,1050);
+  assert.equal(hit(lapLength+events[0].at+.3,lanes[0]),'letter');
+  reset();
+  assert.equal(state.letters+state.treasures,0);
+  console.log('Block Treasure bridges, repeat, rolling balls, pickups, boosts and reset passed');
+}
+
 async function check() {
   const source = fs.readFileSync('src/state.js','utf8');
   const {state,resetState,saveBest} = await import('data:text/javascript,'+encodeURIComponent(source));
@@ -333,6 +379,7 @@ async function check() {
   console.log('Module syntax, best records and race reset passed');
   const load = file => import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(file,'utf8')));
   const { LANES } = await load('src/config.js');
+  checkAnas(await load('src/anasPath.js'),state,resetState,LANES);
   checkCandyPath(await load('src/candyPath.js'));
   checkSteering(state, LANES);
   const { vehicles } = await load('src/vehicles.js');

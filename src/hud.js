@@ -3,6 +3,9 @@
 // ============================================================
 
 import { state } from './state.js';
+import { roadState } from './road.js';
+import { nextEvent, lapLength } from './anasPath.js';
+import { t } from './i18n.js';
 import { keys } from './input.js';
 import { Sound } from '../sound.js';
 
@@ -62,8 +65,34 @@ export function updateNitro(dt) {
   nitroFillEl.classList.toggle('nitro-active', state.nitroActive);
 }
 
+const hunt = document.getElementById('hunt');
+const letters = document.getElementById('word').children;
+const lanes = document.getElementById('laneHint').children;
+const hint = document.getElementById('huntHint');
+const progress = document.getElementById('lapProgress');
+let lastHint;
+
+function updateHunt() {
+  hunt.hidden = roadState.track !== 'anas';
+  if (hunt.hidden) return;
+  progress.style.width = (state.distance % lapLength) / lapLength * 100 + '%';
+  const {type, lane, position} = nextEvent(state.distance + 2);
+  const key = position + '/' + state.letters + '/' + document.documentElement.lang;
+  if (lastHint === key) return;
+  lastHint = key;
+  for (let i=0; i<letters.length; i++) {
+    letters[i].className = i < state.letters ? 'found' : i === state.letters ? 'next' : '';
+  }
+  hint.textContent = t(type + 'Hint');
+  for (let i=0; i<lanes.length; i++) {
+    lanes[i].className = i === lane ? type : '';
+    lanes[i].textContent = i !== lane ? '' : type === 'ball' ? '!' : type === 'boost' ? '↑' : '★';
+  }
+}
+
 // ---------- Per-frame HUD text ----------
 export function updateHud(nitroMul) {
+  updateHunt();
   document.body.classList.toggle('boosting', state.nitroActive);
   if (healthEl.textContent !== String(state.health)) {
     healthEl.textContent = state.health;
