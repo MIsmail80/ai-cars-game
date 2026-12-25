@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const path = require('node:path');
 process.chdir(path.join(__dirname, '..'));
-for (const file of [...fs.readdirSync('src').filter(f=>f.endsWith('.js')).map(f=>'src/'+f),'sound.js']) {
+for (const file of fs.readdirSync('src').filter(f=>f.endsWith('.js')).map(f=>'src/'+f)) {
   const result = spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(file)});
   assert.equal(result.status,0,file + ': ' + result.stderr);
 }

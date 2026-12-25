@@ -13,7 +13,7 @@ import { clearObstacles } from './obstacles.js';
 import { updateSceneColors, resetDayTime, getTimeMode, setTimeMode, updateDayNight } from './daynight.js';
 import { formatTime, finalScoreEl, newBestEl, bestEl, bestTimeEl, refreshBestDisplay } from './hud.js';
 import { resetInput, setTogglePause } from './input.js';
-import { Sound } from '../sound.js';
+import { Sound } from './sound.js';
 
 const overlay = document.getElementById('overlay');
 const gameoverEl = document.getElementById('gameover');

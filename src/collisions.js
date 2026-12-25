@@ -12,7 +12,7 @@ import { obstacles } from './obstacles.js';
 import { collectibles } from './collectibles.js';
 import { retire } from './scene.js';
 import { nearMissEl } from './hud.js';
-import { Sound } from '../sound.js';
+import { Sound } from './sound.js';
 
 // Combined clearance from the player's center to traffic and road hazards.
 const car = { width: 1.9, length: 3.6, rear: 1.3, cone: 1.4, coneLength: 2.2, oil: 1.6 };

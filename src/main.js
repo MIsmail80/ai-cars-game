@@ -22,7 +22,7 @@ import { checkCollisions, checkOilSlicks, checkCollectibles, checkNearMiss, hitB
 import { updateDayNight, updateSceneColors } from './daynight.js';
 import { updateNitro, updateHud, levelEl } from './hud.js';
 import { gameOver } from './ui.js'; // also registers start/restart/pause/mute listeners
-import { Sound } from '../sound.js';
+import { Sound } from './sound.js';
 
 const clock = new THREE.Clock();
 

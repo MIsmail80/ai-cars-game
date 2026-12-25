@@ -17,7 +17,7 @@
 ## 🎮 نبذة سريعة
 
 لعبة سباق ليلي (endless runner) بـ Three.js عبر CDN — بدون build tools.
-- `src/` = منطق اللعبة مقسّم modules (نقطة الدخول `src/main.js`)، `sound.js` = الصوت، `index.html` = الواجهة (عربي RTL)
+- `src/` = منطق اللعبة مقسّم modules (نقطة الدخول `src/main.js`)، `src/sound.js` = الصوت، `index.html` = الواجهة (عربي RTL)
 - التشغيل: `serve-node.bat` (سيرفر Node.js على بورت 8000)، ثم فتح المتصفح
 
 ## ⚙️ قواعد العمل على اللعبة
@@ -26,3 +26,4 @@
 - لا تضف build tools أو npm — اللعبة تشتغل مباشرة من المتصفح
 - الأصول (textures) تتعمل بـ Canvas procedural — مفيش ملفات صور خارجية
 - أي ميزة جديدة تُضاف للـ Roadmap في `PROGRESS.md` قبل تنفيذها لو لم تكن مذكورة
+- احفظ لقطات الاختبارات المؤقتة في `screenshots/` أو في مجلد النظام المؤقت.

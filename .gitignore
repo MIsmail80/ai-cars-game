@@ -34,3 +34,8 @@ $RECYCLE.BIN/
 /models/Maryam/
 /models/Maryam_track/
 /models/motorcycle/
+
+# Local screenshots from browser tests
+/screenshots/
+/*-preview.jpg
+/*-road.jpg

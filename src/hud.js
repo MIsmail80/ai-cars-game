@@ -7,7 +7,7 @@ import { roadState } from './road.js';
 import { nextEvent, lapLength } from './anasPath.js';
 import { t } from './i18n.js';
 import { keys } from './input.js';
-import { Sound } from '../sound.js';
+import { Sound } from './sound.js';
 
 export const scoreEl = document.getElementById('score');
 export const speedEl = document.getElementById('speed');

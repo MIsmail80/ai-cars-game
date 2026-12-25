@@ -6,7 +6,7 @@ import { LANES } from './config.js';
 import { state } from './state.js';
 import { canvas } from './scene.js';
 
-import { Sound } from '../sound.js';
+import { Sound } from './sound.js';
 
 export const keys = {};
 export function controlCode(e) {
