@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { LANES, SPAWN_Z, DESPAWN_Z, ENEMY_COLORS, CAR_TYPES, PLAYER_BOX } from './config.js';
 import { buildCar } from './car.js';
 import { roadCenterX, roadHeading, roadPitch, roadY } from './road.js';
+import { spawnZ } from './spawn.js';
 import { track } from './tracks.js';
 import { scene } from './scene.js';
 import { state } from './state.js';
@@ -51,15 +52,18 @@ function laneClear(lane, z, gap, ignore = null) {
   return solids().every(s => s.car === ignore && ignore || (s.lane !== lane && s.from !== lane) || Math.abs(s.z - z) > gap);
 }
 
+const MAX_ON_PATH = 24; // a circuit keeps cars that are far ahead, so it needs a limit
+
 export function spawnEnemy() {
-  const z = SPAWN_Z - Math.random() * 40;
+  if (track.path && enemies.length >= MAX_ON_PATH) return;
+  const z = spawnZ(40);
   const lanes = LANES.map((_, i) => i).filter(l => laneClear(l, z, 26) && !makesWall(l, z));
   if (!lanes.length) return;
 
   const name = pick(typeBag);
   const type = CAR_TYPES[name];
   const is77 = track.car77 && name === 'sports';
-  const color = is77 ? 0xffa800 : pick(ENEMY_COLORS);
+  const color = is77 ? 0xffa800 : pick(track.trafficColors ?? ENEMY_COLORS);
   const e = pools[name].pop() || buildCar(name, color);
   const u = e.userData;
   u.setColor(color);
@@ -139,6 +143,7 @@ function updateLaneChange(e, dt) {
 // Returns the cars the player overtook this frame
 export function updateEnemies(move, dt) {
   const passed = [];
+  const farthest = SPAWN_Z - (track.path ? 1400 : 110);
   const list = solids();
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -189,7 +194,7 @@ export function updateEnemies(move, dt) {
       passed.push(e);
     }
     // gone behind the camera, or outran a braking player
-    if (e.position.z > DESPAWN_Z || e.position.z < SPAWN_Z - 110) release(i);
+    if (e.position.z > DESPAWN_Z || e.position.z < farthest) release(i);
   }
   return passed;
 }

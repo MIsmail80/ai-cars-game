@@ -28,6 +28,9 @@ $RECYCLE.BIN/
 # Photos of the real toy track (large, show the home) - kept locally only
 models/anas_track/
 
+# Shop photos of the loop track Maryam's track is modelled on - kept locally only
+models/Maryam_track/
+
 # Family photos the characters are modelled on - kept locally only
 models/Anas/
 models/Maryam/

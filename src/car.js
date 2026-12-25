@@ -166,7 +166,8 @@ export function buildCar(typeName, color) {
   const t = TYPES[typeName];
   const car = new THREE.Group();
   const body = new THREE.Group(); // sprung mass: rolls and pitches over the wheels
-  car.add(body, contactShadow(...t.size));
+  const shadow = contactShadow(...t.size);
+  car.add(body, shadow);
 
   const mesh = (geo, mat, shadow = false) => {
     const m = new THREE.Mesh(geo, mat);
@@ -190,7 +191,7 @@ export function buildCar(typeName, color) {
   });
 
   car.userData = {
-    type: typeName, body, wheels, signals,
+    type: typeName, body, wheels, signals, shadow,
     setColor: hex => { paint.material = paintMaterial(hex); },
     setBrake: on => { tail.material = on ? brakeMat : tailMat; },
   };

@@ -4,9 +4,10 @@
 
 import * as THREE from 'three';
 import { camera } from './scene.js';
-import { roadCenterX, roadHeading, roadY } from './road.js';
+import { roadCenterX, roadTurn, roadY, bendPoint, roadUp } from './road.js';
 import { player } from './player.js';
 import { state } from './state.js';
+import { track } from './tracks.js';
 
 const { damp, lerp, clamp, smoothstep } = THREE.MathUtils;
 
@@ -15,10 +16,20 @@ let orbitAngle = 0.75;
 let laneFollow = 0, fov = 60, roll = 0, pull = 0;
 const orbitPos = new THREE.Vector3(), orbitLook = new THREE.Vector3();
 const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
-const look = new THREE.Vector3();
+const look = new THREE.Vector3(), up = new THREE.Vector3(), level = new THREE.Vector3();
+// how much of a climb in the road the view ignores, to keep the car in frame
+const LEVEL_LOOK = 0.85, LEVEL_POS = 0.7;
 
 // Road height averaged over a stretch, so tile joints don't jolt the view
 const smoothY = z => (roadY(z - 12) + roadY(z - 4) + roadY(z + 4) + roadY(z + 12)) / 4;
+
+// Bend a point along a 3D path, but let it climb only part of the way with the road
+function followRoad(v, share) {
+  if (!track.path) return;
+  bendPoint(level.copy(v), true);
+  bendPoint(v);
+  v.addScaledVector(camera.up, level.sub(v).dot(camera.up) * share);
+}
 
 export function updateCamera(dt) {
   const w = window.innerWidth, h = window.innerHeight;
@@ -53,13 +64,20 @@ export function updateCamera(dt) {
   );
   chaseLook.set(lerp(center, ahead, 0.75) + laneFollow * 0.42, height + dip + 1.1, -20);
 
+  // ---------- On a 3D path: bent along it, so the view goes round the loops too ----------
+  bendPoint(orbitPos, true);
+  bendPoint(orbitLook, true);
+  roadUp(2, camera.up);
+  followRoad(chasePos, LEVEL_POS);
+  followRoad(chaseLook, LEVEL_LOOK);
+
   // ---------- Blend ----------
   const target = state.running ? 1 : 0;
   chase = clamp(chase + (target * 2 - 1) * dt / 1.4, 0, 1);
   const k = smoothstep(chase, 0, 1);
 
   camera.position.lerpVectors(orbitPos, chasePos, k);
-  camera.position.y += Math.sin(k * Math.PI) * 2; // arc over the car, not through it
+  camera.position.addScaledVector(up.copy(camera.up), Math.sin(k * Math.PI) * 2); // arc over the car, not through it
   look.lerpVectors(orbitLook, chaseLook, k);
 
   // road buzz grows with speed
@@ -79,7 +97,7 @@ export function updateCamera(dt) {
   camera.lookAt(look);
 
   // lean into curves and lane changes
-  const lean = (roadHeading(-14) - roadHeading(6)) * 0.5 - state.lateralVel * 0.0022;
+  const lean = roadTurn(-14, 6) * 0.5 - state.lateralVel * 0.0022;
   roll = damp(roll, lean, 5, dt);
   camera.rotateZ(roll * k);
 

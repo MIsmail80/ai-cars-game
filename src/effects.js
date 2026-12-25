@@ -7,6 +7,8 @@ import { scene } from './scene.js';
 import { player, body } from './player.js';
 import { state } from './state.js';
 import { HEALTH_MAX } from './config.js';
+import { roadState, layOnTrack } from './road.js';
+import { track } from './tracks.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -161,6 +163,7 @@ const streaks = Array.from({ length: LINES }, () => {
 function updateSpeedLines(speed, move) {
   lineMat.opacity = smoothstep(speed, 68, 125) * 0.5;
   lines.visible = lineMat.opacity > 0.01;
+  if (track.path && track.path.piece(roadState.distance).type !== 'straight') lines.visible = false; // straight lines only fit a straight road
   if (!lines.visible) return;
   streaks.forEach((s, i) => {
     s.z += move * 1.5;
@@ -225,6 +228,7 @@ export function updateEffects(dt, move, height) {
   glow.update(dt, move);
   smoke.update(dt, move);
   updateSpeedLines(driving && !state.crashing ? speed : 0, move);
+  for (const o of [glow.points, smoke.points, lines]) layOnTrack(o);
 }
 
 export function clearEffects() {

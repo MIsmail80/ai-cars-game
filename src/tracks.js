@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { LEVEL_THEMES } from './config.js';
+import { buildPath } from './path.js';
 
 const { smoothstep, lerp, euclideanModulo } = THREE.MathUtils;
 
@@ -38,6 +39,35 @@ function ease(points, p) {
 }
 const toyPos = d => euclideanModulo(d / TILE + START_TILE, LAP_TILES) / STRETCH;
 
+// ---------- Maryam track: the orange and blue loop set, as a closed circuit ----------
+// Same order as the toy in models/Maryam_track: the gate, the booster, the four
+// loops side by side, two orange curves with a booster between them, and the jump.
+const maryamPath = buildPath([
+  { type: 'straight', length: 150, gate: 62 },
+  { type: 'straight', length: 70, booster: 30 },
+  { type: 'loop', radius: 21, shift: 19, color: 'orange' },
+  { type: 'straight', length: 14, base: true },
+  { type: 'loop', radius: 32, shift: 19 },
+  { type: 'straight', length: 14, base: true },
+  { type: 'loop', radius: 38, shift: 19, color: 'orange' },
+  { type: 'straight', length: 14, base: true },
+  { type: 'loop', radius: 23, shift: 19 },
+  { type: 'straight', length: 110 },
+  { type: 'turn', degrees: 90, radius: 58, color: 'orange' },
+  { type: 'straight', length: 0, fit: true, booster: 95 },
+  { type: 'turn', degrees: 90, radius: 58, color: 'orange' },
+  { type: 'straight', length: 70 },
+  { type: 'jump', ramp: 46, gap: 66, rise: 9 },
+  { type: 'straight', length: 60 },
+  { type: 'turn', degrees: -40, radius: 64, color: 'orange' },
+  { type: 'turn', degrees: 80, radius: 64, color: 'orange' },
+  { type: 'turn', degrees: -40, radius: 64, color: 'orange' },
+  { type: 'straight', length: 0, fit: true },
+  { type: 'turn', degrees: 90, radius: 58, color: 'orange' },
+  { type: 'wave', length: 120, rise: 5, count: 2 },
+  { type: 'turn', degrees: 90, radius: 58, color: 'orange' },
+]);
+
 // ---------- Track list ----------
 //   centerX(d, phase)  sideways position of the road at distance d
 //   height(d)          height of the road at distance d
@@ -45,6 +75,9 @@ const toyPos = d => euclideanModulo(d / TILE + START_TILE, LAP_TILES) / STRETCH;
 //   themes             night palette per level
 //   startInDay         the day/night cycle starts by day
 //   car77              the yellow toy car number 77 joins the traffic
+//   path               closed 3D circuit the road is bent along (path.js)
+//   fog                [near, far] when it differs from the default
+//   trafficColors      paint of the traffic when it differs from ENEMY_COLORS
 export const TRACKS = [
   {
     id: 'neon',
@@ -72,6 +105,21 @@ export const TRACKS = [
     ],
     startInDay: true,
     car77: true,
+  },
+  {
+    id: 'maryam',
+    centerX: () => 0,
+    height: () => 0,
+    path: maryamPath,
+    fog: [130, 520],
+    day: { sky: 0xfaf4ea, horizon: 0xe9dccb, ambient: 0xe6e2dc, light: 0xfff1da, lower: 0xd8bd9c },
+    themes: [
+      { sky: 0x0a0d2c, horizon: 0x1c2558, ambient: 0x8f97cc, neon: 0xff7a1a },
+      { sky: 0x1a0a2a, horizon: 0x46225e, ambient: 0xa184cc, neon: 0xff4fb8 },
+      { sky: 0x04161c, horizon: 0x174a56, ambient: 0x74b0bc, neon: 0x2ad4ff },
+    ],
+    startInDay: true,
+    trafficColors: [0xffd21a, 0xe21f26, 0x1590e8, 0x18b13c, 0xf4f4f4],
   },
 ];
 

@@ -31,6 +31,43 @@ export function roadPitch(z) {
   return Math.atan((roadY(z - 2) - roadY(z + 2)) / 4);
 }
 
+// Turn of the road between two points (radians, + left), felt by the car and the camera
+export function roadTurn(zFar, zNear) {
+  if (!track.path) return roadHeading(zFar) - roadHeading(zNear);
+  return track.path.yaw(roadState.distance - zFar) - track.path.yaw(roadState.distance - zNear);
+}
+
+// ---------- Tracks with a 3D path ----------
+// Everything on the road keeps its position on a straight road along -Z, which is
+// all that the driving, traffic, and collisions know about. These bend the result
+// along the path just before drawing; on the other tracks they change nothing.
+const _frame = new THREE.Matrix4(), _local = new THREE.Matrix4(), _p = new THREE.Vector3();
+
+export function layOnTrack(object) {
+  const { path } = track;
+  const { shadow } = object.userData;
+  object.matrixAutoUpdate = !path;
+  if (shadow) shadow.visible = !path?.inAir(roadState.distance - object.position.z);
+  if (!path) return;
+  _local.compose(_p.set(object.position.x, object.position.y, 0), object.quaternion, object.scale);
+  object.matrix.multiplyMatrices(path.frame(roadState.distance - object.position.z, _frame), _local);
+  object.matrixWorldNeedsUpdate = true;
+}
+
+// Straight-road point → world. `rigid` keeps it in the player's frame instead of following the bends
+export function bendPoint(v, rigid = false) {
+  if (!track.path) return v;
+  const z = rigid ? 0 : v.z;
+  v.z -= z;
+  return v.applyMatrix4(track.path.frame(roadState.distance - z, _frame));
+}
+
+// Direction away from the road surface at z
+export function roadUp(z, out) {
+  if (!track.path) return out.set(0, 1, 0);
+  return out.setFromMatrixColumn(track.path.frame(roadState.distance - z, _frame), 1);
+}
+
 export function resetRoad() {
   roadState.distance = 0;
   roadState.curvePhase = Math.random() * 100;

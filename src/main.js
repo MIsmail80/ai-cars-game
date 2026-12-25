@@ -5,15 +5,16 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import { renderer, updateBackdrop } from './scene.js';
-import { updateRoad } from './road.js';
+import { updateRoad, layOnTrack } from './road.js';
 import { updateScenery } from './scenery.js';
 import { updateAnasTrack } from './anasTrack.js';
+import { updateMaryamTrack, passBoosters } from './maryamTrack.js';
 import { TRACKS, trackWorld } from './tracks.js';
 import { player, updatePlayer, updatePlayerIdle, updatePlayerCrash, startSpin } from './player.js';
 import { updateCamera } from './camera.js';
-import { spawnEnemy, updateEnemies } from './enemies.js';
-import { spawnObstacle, updateObstacles } from './obstacles.js';
-import { spawnCollectible, updateCollectibles } from './collectibles.js';
+import { enemies, spawnEnemy, updateEnemies } from './enemies.js';
+import { obstacles, spawnObstacle, updateObstacles } from './obstacles.js';
+import { collectibles, spawnCollectible, updateCollectibles } from './collectibles.js';
 import {
   checkCollisions, checkOilSlicks, checkCollectibles, trackNearMiss, scoreNearMiss, updateCombo,
 } from './collisions.js';
@@ -129,6 +130,8 @@ function update(dt) {
     if (!scoreNearMiss(e)) Sound.passCar();
   }
 
+  passBoosters(move);
+
   const speed = state.speed * state.nitroMul;
   state.score += speed * dt * 0.6;
   state.topSpeed = Math.max(state.topSpeed, speed);
@@ -182,6 +185,8 @@ function animate() {
   updateDayNight(dt);
   updateScenery();
   updateAnasTrack();
+  updateMaryamTrack();
+  for (const o of [player, ...enemies, ...obstacles, ...collectibles]) layOnTrack(o);
   updateCamera(dt);
   updateBackdrop();
   renderFrame();
@@ -194,8 +199,13 @@ updatePlayerIdle(0, 0);
 updateScenery();
 updateCamera(0);
 const active = TRACKS.map(({ id }) => trackWorld(id).visible);
-for (const { id } of TRACKS) trackWorld(id).visible = true;
+const culled = []; // what the camera would skip has shaders to prepare too
+for (const { id } of TRACKS) {
+  trackWorld(id).visible = true;
+  trackWorld(id).traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+}
 renderFrame();
+for (const o of culled) o.frustumCulled = true;
 TRACKS.forEach(({ id }, i) => { trackWorld(id).visible = active[i]; });
 
 animate();

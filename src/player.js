@@ -9,7 +9,7 @@ import { createRig } from './models.js';
 import { scene, envMap } from './scene.js';
 import { registerNightLight } from './daynight.js';
 import { state } from './state.js';
-import { roadCenterX, roadHeading, roadPitch, roadY } from './road.js';
+import { roadCenterX, roadHeading, roadPitch, roadTurn, roadY } from './road.js';
 import { keys, updateSteering } from './input.js';
 
 const { damp, clamp } = THREE.MathUtils;
@@ -37,7 +37,8 @@ export function setCarGloss(g) {
 // player → body (sprung mass: rolls/pitches) + wheels (stay on the road)
 export const player = new THREE.Group();
 export const body = new THREE.Group();
-player.add(body, contactShadow(1.8, 4.4));
+player.userData.shadow = contactShadow(1.8, 4.4);
+player.add(body, player.userData.shadow);
 scene.add(player);
 
 let rig = null; // the loaded model (see models.js)
@@ -105,7 +106,7 @@ function placePlayer(dt, move) {
   const v = state.speed / state.maxSpeed;
   body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v - Math.abs(pitch) * 0.4;
   for (const w of rig?.wheels ?? []) w.rotation.x -= move * 0.7;
-  const steer = clamp(-state.lateralVel * 0.025 + roadHeading(-12) - roadHeading(0), -0.5, 0.5);
+  const steer = clamp(-state.lateralVel * 0.025 + roadTurn(-12, 0), -0.5, 0.5);
   for (const p of rig?.pivots ?? []) p.rotation.y = damp(p.rotation.y, steer, 14, dt);
   rig?.setBrake(state.braking);
   fallback.userData.setBrake(state.braking);
@@ -200,7 +201,7 @@ export function updatePlayer(dt, move) {
   // --- body motion ---
   const longAccel = dt > 0 ? (state.speed * state.nitroMul - prevSpeed) / dt : 0;
   state.longAccel = damp(state.longAccel, longAccel, 8, dt);
-  const curve = (roadHeading(-8) - roadHeading(8)) * state.speed * state.nitroMul; // centripetal load
+  const curve = roadTurn(-8, 8) * state.speed * state.nitroMul; // centripetal load
   const wobble = loose ? Math.sin(state.elapsed * 22) * (slippery ? 1 : Math.min(1, state.stunTimer)) : 0;
 
   // nose points into the lane change; body leans to the outside

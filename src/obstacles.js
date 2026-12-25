@@ -3,8 +3,10 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { LANES, SPAWN_Z, DESPAWN_Z } from './config.js';
-import { roadCenterX, roadPitch, roadY } from './road.js';
+import { LANES, DESPAWN_Z } from './config.js';
+import { roadState, roadCenterX, roadPitch, roadY } from './road.js';
+import { spawnZ } from './spawn.js';
+import { track } from './tracks.js';
 import { scene } from './scene.js';
 import { tint, box, merge } from './geo.js';
 import { enemies, makesWall } from './enemies.js';
@@ -57,7 +59,8 @@ function buildOilSlick() {
 }
 
 export function spawnObstacle() {
-  const z = SPAWN_Z - Math.random() * 40;
+  const z = spawnZ(40);
+  if (track.path && !track.path.isFlat(roadState.distance - z)) return; // not in a loop or on a jump
   const type = Math.random() < 0.5 ? 'cone' : 'oil';
   const lanes = LANES.map((_, i) => i).filter(l =>
     !enemies.some(e => (e.userData.lane === l || e.userData.fromLane === l) && Math.abs(e.position.z - z) < 12)

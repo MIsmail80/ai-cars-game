@@ -3,8 +3,8 @@
 // ============================================================
 
 import * as THREE from 'three';
-import { roadState, roadMat, trimMat } from './road.js';
-import { trackWorld } from './tracks.js';
+import { roadState, roadMat, trimMat, bendPoint } from './road.js';
+import { track, trackWorld } from './tracks.js';
 
 // ---------- Renderer ----------
 export const canvas = document.getElementById('game');
@@ -30,7 +30,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 export const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x3a0f5c, 70, 300);
+const DEFAULT_FOG = [70, 300];
+scene.fog = new THREE.Fog(0x3a0f5c, ...DEFAULT_FOG);
 
 export const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 900);
 camera.position.set(4, 2.4, 7);
@@ -50,12 +51,13 @@ export const ambientLight = new THREE.HemisphereLight(0x5a62a8, 0x2a1040, 1.6);
 scene.add(ambientLight);
 
 export const moonLight = new THREE.DirectionalLight(0x8899ff, 1.4);
-moonLight.position.set(-26, 50, -18);
+const LIGHT_FROM = new THREE.Vector3(-26, 50, -18);
+moonLight.position.copy(LIGHT_FROM);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.set(2048, 2048);
 moonLight.shadow.bias = -0.0006;
 moonLight.shadow.normalBias = 0.03;
-Object.assign(moonLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
+Object.assign(moonLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 190 });
 scene.add(moonLight, moonLight.target);
 
 // ---------- Environment map (car paint reflections) ----------
@@ -212,6 +214,13 @@ for (let i = 0; i < 22; i++) {
 export function updateBackdrop() {
   backdrop.position.x = stars.position.x = camera.position.x * 0.92; // slight parallax
   sky.position.copy(camera.position);
+  [scene.fog.near, scene.fog.far] = track.fog ?? DEFAULT_FOG;
+  // on a 3D path the car really travels: the shadows and stars go with it
+  if (track.path) stars.position.copy(camera.position);
+  else stars.position.y = stars.position.z = 0;
+  stars.scale.setScalar(track.path ? 1.5 : 1); // behind the walls of the room
+  bendPoint(moonLight.target.position.set(0, 0, 0));
+  moonLight.position.copy(moonLight.target.position).add(LIGHT_FROM);
   // plane v grows toward -Z, so a growing offset scrolls the grid toward the camera
   gridTex.offset.y = (roadState.distance / GRID) % 1;
 }
