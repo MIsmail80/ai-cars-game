@@ -5,6 +5,7 @@
 import { state } from './state.js';
 import { CHARACTERS, driverIdx, getDriver, getOutfitIdx, setDriver, setOutfit } from './characters.js';
 import { showDriver, hideDriver, turnDriver, holdDriver, portrait } from './dressingRoom.js';
+import { dragToTurn } from './drag.js';
 import { t, onLangChange } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -109,21 +110,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Drag to turn ----------
-let lastX = null;
-screen.addEventListener('pointerdown', (e) => {
-  if (e.target !== screen) return;
-  lastX = e.clientX;
-  screen.setPointerCapture(e.pointerId);
-  holdDriver(true);
-});
-screen.addEventListener('pointermove', (e) => {
-  if (lastX === null) return;
-  turnDriver(e.clientX - lastX);
-  lastX = e.clientX;
-});
-for (const type of ['pointerup', 'pointercancel']) {
-  screen.addEventListener(type, () => { lastX = null; holdDriver(false); });
-}
+dragToTurn(screen, turnDriver, holdDriver);
 
 onLangChange(() => { refreshNames(); if (isOpen()) refreshTexts(); });
 refreshNames();

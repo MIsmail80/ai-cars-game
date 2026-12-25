@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { grid } from './sculpt.js';
+import { canvasTexture, grid } from './sculpt.js';
 
 const GROUND = 1055, MIDDLE = 657;
 const PINK = 0xf0147c, GREEN = 0x86d30c, BLUE = 0x1e9bff;
@@ -211,8 +211,7 @@ const RIDER = {
   upperArm: limb([618, 262, 116, 66], [722, 356, 168, 55]),
   foreArm: limb([722, 356, 168, 54], [800, 344, 178, 48]),
   glove: limb([806, 342, 178, 52], [892, 330, 194, 50], 0.8),
-  neck: limb([660, 210, 0, 78], [700, 180, 0, 78]),
-  skull: limb([736, 146, 0, 113], [738, 146, 0, 113], 0.87),
+  neck: limb([660, 215, 0, 72], [730, 175, 0, 60]),
 };
 
 function riderDistance(px, py, side) {
@@ -225,7 +224,7 @@ function riderDistance(px, py, side) {
     melt(body, leg, 12),
     boot,
     Math.max(at('glove'), 792 - px), // the cuffs of the gloves and boots are hard steps
-    melt(body, at('skull'), 12),
+    body,
   );
 }
 
@@ -298,9 +297,111 @@ function riderGeometry() {
   return mergeGeometries([
     finish(mesh(riderDistance, [325, 15, -250], [980, 830, 250], 10)),
     fist(true), mirror(fist(false)),
-    // visor and chin guard, standing proud of the helmet
-    plate([[772, 96], [842, 74], [861, 108], [866, 196], [748, 276], [690, 226], [752, 170]], -100, 100, { round: 12, bevel: 10 }),
-    ...both(bar([738, 126], [736, 156], 97, 10)),
+  ]);
+}
+
+// ---------- Racing helmet: full-face shell, smoked visor, painted stripes ----------
+// Own axes, from the middle of the head: x sideways, h up, f forward.
+const HEAD = { at: [770, 124], tilt: -0.05 };
+const SHELL = new THREE.CatmullRomCurve3([ // [h, front, back], top to bottom
+  [120, 1, 1], [116, 36, 40], [102, 70, 80], [70, 102, 114], [26, 121, 127],
+  [-20, 127, 123], [-60, 131, 106], [-94, 124, 86], [-112, 106, 72], [-108, 86, 56],
+].map(([h, front, back]) => new THREE.Vector3(h, front, back)), false, 'centripetal');
+const WIDTH = [[120, 1], [116, 32], [102, 62], [70, 90], [26, 105], [-20, 108], [-60, 104], [-94, 96], [-112, 84]];
+
+const _k = new THREE.Vector3();
+function halfWidth(h) {
+  let i = 0;
+  while (i < WIDTH.length - 2 && h < WIDTH[i + 1][0]) i++;
+  const [h0, w0] = WIDTH[i], [h1, w1] = WIDTH[i + 1];
+  return mix(w0, w1, Math.min(1, (h0 - h) / (h0 - h1)));
+}
+
+// Point on the shell. a: angle from straight ahead — v: 0 (top) to 1 (inside the neck opening)
+function shellPoint(a, v, out, lift = 0) {
+  SHELL.getPoint(v, _k);
+  const h = _k.x, c = Math.cos(a), s = Math.sin(a);
+  const deep = c > 0 ? _k.y : _k.z;
+  const k = Math.pow(Math.abs(c) ** 2.3 + Math.abs(s) ** 2.3, -1 / 2.3);
+  return out.set(s * k * (halfWidth(h) + lift), h, -c * k * (deep + lift));
+}
+const rowAt = (h) => { // v of a height on the outside of the shell
+  let lo = 0, hi = 0.88;
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (SHELL.getPoint(m, _k).x > h) lo = m; else hi = m; }
+  return lo;
+};
+
+const onHead = geo => geo.rotateX(HEAD.tilt).translate(...place(HEAD.at));
+
+const shellGeometry = () => onHead(grid(72, 64, (u, v, out) => shellPoint((0.5 - u) * Math.PI * 2, v, out), { closed: true }));
+
+// The visor follows the shell, a little proud of it, and sinks in at its edge
+const VISOR = { reach: 1.62, middle: 20, half: 44 };
+function visorGeometry(grow, lift) {
+  return onHead(grid(56, 20, (u, v, out) => {
+    const t = u * 2 - 1, s = v * 2 - 1;
+    const h = VISOR.middle - 6 * t * t - s * (VISOR.half + grow) * Math.pow(1 - Math.abs(t) ** 4, 0.5);
+    const edge = Math.min(1, (1 - Math.max(Math.abs(t) ** 3, Math.abs(s) ** 3)) * 3);
+    shellPoint(-t * (VISOR.reach + grow * 0.008), rowAt(h), out, mix(-3, lift, Math.sqrt(edge)));
+  }));
+}
+
+function helmetPaint() {
+  const W = 1024, H = 512, p = new THREE.Vector3();
+  const colors = { white: [248, 248, 244], pink: [240, 20, 124], blue: [22, 110, 226], dark: [18, 19, 24] };
+  return canvasTexture(W, H, (g) => {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const a = (0.5 - (x + 0.5) / W) * Math.PI * 2;
+      shellPoint(a, (y + 0.5) / H, p);
+      const side = Math.abs(p.x), back = p.z, h = p.y;
+      let c = [...colors.white];
+      const paint = (color, d) => { // d: distance inside the shape, for a soft edge
+        const k = Math.min(1, Math.max(0, d / 1.6 + 0.5));
+        for (let i = 0; i < 3; i++) c[i] = mix(c[i], colors[color][i], k);
+      };
+      // a wave along the side, from the chin up to the back
+      const wave = -62 + 58 / (1 + Math.exp(-(back - 25) / 26));
+      paint('pink', wave + 13 - h);
+      paint('white', wave + 2 - h);
+      paint('blue', wave - 4 - h);
+      // double stripe over the top
+      if (h > 0 || back > 0) {
+        paint('blue', 34 - side);
+        paint('white', 14 - side);
+        paint('pink', 9 - side);
+      }
+      // air vents: chin and forehead
+      if (back < 0) {
+        paint('dark', Math.min(16 - Math.abs(side - 34), 7 - Math.abs(h + 78 - (side - 34) * 0.15)));
+        paint('dark', Math.min(9 - Math.abs(side - 48), 5 - Math.abs(h - 84)));
+      }
+      paint('dark', -106 - h); // rubber rim
+      img.data.set([...c, 255], (y * W + x) * 4);
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+function helmetTrimGeometry() {
+  const paint = (geo, hex) => {
+    const g = finish(geo), c = new THREE.Color(hex);
+    for (let i = 0; i < g.attributes.color.count; i++) g.attributes.color.setXYZ(i, c.r, c.g, c.b);
+    return g;
+  };
+  // small wing at the back of the head
+  const p = new THREE.Vector3();
+  const wing = grid(30, 12, (u, v, out) => {
+    const a = Math.PI - (u - 0.5) * 1.5, round = (v * 2 - 1);
+    const fade = Math.pow(Math.max(0, 1 - Math.abs(u * 2 - 1) ** 2.5), 0.6);
+    shellPoint(a, rowAt(62 - round * 13), p, mix(-3, 20, fade * Math.max(0, 1 - Math.abs(round + 0.25) ** 1.6)));
+    out.copy(p);
+  });
+  const hinge = s => new THREE.CylinderGeometry(15, 17, 12, 28).rotateZ(-s * Math.PI / 2).translate(s * 109, 14, -2);
+  return mergeGeometries([
+    paint(visorGeometry(7, 3), 0x121318),
+    paint(onHead(wing), 0x166ee2),
+    ...[1, -1].map(s => paint(onHead(hinge(s)), PINK)),
   ]);
 }
 
@@ -318,6 +419,9 @@ export function buildMotorcycle() {
   };
   add('Body', bikeGeometry(), plastic('Paint', BLUE));
   add('Rider', riderGeometry(), plastic('Green', GREEN));
+  add('Helmet', shellGeometry(), new THREE.MeshStandardMaterial({ name: 'Helmet', map: helmetPaint(), roughness: 0.16, envMapIntensity: 0.9, side: THREE.DoubleSide }));
+  add('Visor', visorGeometry(0, 7), new THREE.MeshStandardMaterial({ name: 'Visor', color: 0x0b0e16, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.6 }));
+  add('HelmetTrim', helmetTrimGeometry(), new THREE.MeshStandardMaterial({ name: 'HelmetTrim', roughness: 0.35, vertexColors: true }));
   const pink = plastic('Pink', PINK);
   add('SpinFront', wheelGeometry(FRONT), pink).position.copy(place(FRONT.at));
   add('SpinRear', wheelGeometry(REAR), pink).position.copy(place(REAR.at));

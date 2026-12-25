@@ -107,6 +107,12 @@ let paint = [0xffffff, 0];
 let request = 0;
 let time = 0, power = 0, slide = 0;
 
+// Drag to look at the car from every side; it stays there a moment before turning back
+const REST_DELAY = 2.5; // seconds
+let turn = 0, held = false, rest = 0;
+export function turnCar(dx) { turn += dx * 0.011; }
+export function holdCar(on) { held = on; rest = REST_DELAY; }
+
 export function setGaragePaint(hex, gloss) {
   paint = [hex, gloss];
   rig?.setPaint(hex, gloss);
@@ -128,6 +134,7 @@ export async function showCar(idx, dir = 0) {
   rig = next ?? null;
   power = 0; // the lights come up on every new car
   slide = dir * 2.5;
+  turn = 0;
   if (!rig) return;
   rig.setPaint(...paint);
   stand.scale.setScalar(def.showroom ?? 1);
@@ -141,7 +148,11 @@ export function updateGarage(dt) {
   const prev = slide;
   slide = damp(slide, 0, 5, dt);
   stand.position.x = slide;
-  stand.rotation.y = HERO_ANGLE + Math.sin(time * 0.35) * 0.28;
+  if (!held) rest = Math.max(0, rest - dt);
+  if (!held && rest === 0) { // back to the best side, the short way round
+    turn = damp(turn, Math.round(turn / (Math.PI * 2)) * Math.PI * 2, 1.1, dt);
+  }
+  stand.rotation.y = HERO_ANGLE + Math.sin(time * 0.35) * 0.28 + turn;
   if (rig) {
     for (const w of rig.wheels) w.rotation.x -= Math.abs(prev - slide) * 2;
     for (const p of rig.pivots) p.rotation.y = -0.3;

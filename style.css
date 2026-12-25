@@ -322,7 +322,10 @@ kbd {
   flex-direction: column;
   align-items: flex-end; /* the controls sit on the left, the car on the right, in any language */
   padding: 26px 3.2vw max(16px, env(safe-area-inset-bottom));
+  cursor: grab; /* drag the car to turn it */
 }
+#overlay:active { cursor: grabbing; }
+#overlay > * { cursor: auto; }
 [dir="ltr"] #overlay { align-items: flex-start; }
 .logo { font-family: "Segoe UI Black", "Arial Black", "Segoe UI", sans-serif; font-style: italic; line-height: 0.9; text-align: center; }
 .logo b { display: block; font-size: 50px; font-weight: 900; letter-spacing: 0.02em; color: #000; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; }

@@ -7,7 +7,8 @@ import { resetRoad } from './road.js';
 import { CAR_MODELS, CAR_COLORS, BLACK_PAINT } from './config.js';
 import { TRACKS, track, trackIdx, setTrack } from './tracks.js';
 import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
-import { showCar, setGaragePaint } from './garage.js';
+import { showCar, setGaragePaint, turnCar, holdCar } from './garage.js';
+import { dragToTurn } from './drag.js';
 import './driverSelect.js'; // the driver screen and portraits wire themselves up
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
@@ -170,6 +171,7 @@ function cycleCar(dir) {
 }
 prevBtn.addEventListener('click', () => cycleCar(-1));
 nextBtn.addEventListener('click', () => cycleCar(1));
+dragToTurn(overlay, turnCar, holdCar);
 
 // ---------- Track select ----------
 const thumbs = TRACKS.map(({ id }) => Object.assign(new Image(), { src: `assets/tracks/${id}.jpg` })); // preloaded
