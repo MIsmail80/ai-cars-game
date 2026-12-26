@@ -31,7 +31,7 @@ export const freshSeat = () => ({
   nitro: 100,
   nitroActive: false,
   nitroMul: 1,         // eased speed multiplier
-  nitroTouch: 0,       // seconds of nitro left from a double tap
+  nitroTouch: 0,       // seconds of nitro left from a booster on the road
 
   // stats
   score: 0,

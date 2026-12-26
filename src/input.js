@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { LANES, STEER_HOLD_TIME } from './config.js';
 import { state } from './state.js';
 import { seat, seatState } from './seats.js';
-import { game, seatAt, viewRect } from './views.js';
-import { canvas } from './scene.js';
+import { game } from './views.js';
+import { clearTouch, listenTouch, touchControls } from './touch.js';
 import { Sound } from '../sound.js';
 
 // Callbacks injected by ui.js to avoid circular imports
@@ -49,6 +49,7 @@ window.addEventListener('keyup', (e) => {
 export function clearKeys() {
   for (const k in keys) keys[k] = false;
   holds.length = 0;
+  clearTouch();
 }
 
 // Losing focus swallows keyup events: release everything and pause
@@ -105,56 +106,34 @@ export function pollPads() {
 
 // ---------- What a player is asking for ----------
 export function controls(i = seat) {
-  const k = layout()[i], pad = pads[i];
+  const k = layout()[i], pad = pads[i], touch = touchControls(i);
   const on = list => list.some(code => keys[code]);
   return {
-    gas: on(k.gas) || !!pad.gas,
-    brake: on(k.brake) || !!pad.brake,
-    nitro: on(k.nitro) || !!pad.nitro || (i === 0 && !!keys.TouchNitro),
+    gas: on(k.gas) || !!pad.gas || !!touch.gas,
+    brake: on(k.brake) || !!pad.brake || !!touch.brake,
+    nitro: on(k.nitro) || !!pad.nitro || !!touch.nitro,
   };
 }
 
-// ---------- Touch ----------
-// Tap the left/right half of your view to move one lane, hold to reach the edge; double-tap the right half = nitro burst
-const lastTap = [0, 0];
-canvas.addEventListener('pointerdown', (e) => {
-  const i = seatAt(e.clientX, e.clientY), r = viewRect(i);
-  if (!isDriving(i)) return;
-  if (e.clientX < r.x + r.w / 2) {
-    pressSteer(i, -1, e.pointerId);
-    return;
-  }
-  const now = performance.now();
-  if (now - lastTap[i] < 300) {
-    seatState(i).nitroTouch = 1.5;
-    lastTap[i] = 0;
-  } else {
-    pressSteer(i, 1, e.pointerId);
-    lastTap[i] = now;
-  }
+// ---------- Touch (touch.js) ----------
+listenTouch({
+  press: pressSteer,
+  release: releaseSteer,
+  step: (i, dir) => { if (isDriving(i)) moveLane(i, dir); },
+  live: () => state.running && !state.paused,
+  hasPad: i => !!padOf(i),
 });
-
-for (const type of ['pointerup', 'pointercancel']) {
-  window.addEventListener(type, (e) => releaseSteer(e.pointerId));
-}
-
-// On-screen nitro button: hold to boost
-const nitroBtn = document.getElementById('nitroBtn');
-nitroBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.TouchNitro = true; });
-for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
-  nitroBtn.addEventListener(type, () => { keys.TouchNitro = false; });
-}
 
 // ---------- Steering: tap = one lane, hold = all the way to the edge ----------
 // Driven by press events, so even a tap shorter than one frame counts.
-const holds = []; // per player: { dir, source, time, moved } — the newest press wins
+const holds = []; // per player: { dir, source, wait, time, moved } — the newest press wins
 
 // True while the player is actually driving (not counting down or crashing)
 const isDriving = i => state.running && !state.paused && state.countdown <= 0 && !seatState(i).crashing;
 
-function pressSteer(i, dir, source) {
+function pressSteer(i, dir, source, wait = STEER_HOLD_TIME) {
   if (!state.running || state.paused || seatState(i).crashing) return;
-  holds[i] = { dir, source, time: 0, moved: isDriving(i) };
+  holds[i] = { dir, source, wait, time: 0, moved: isDriving(i) };
   if (holds[i].moved) moveLane(i, dir);
 }
 
@@ -172,7 +151,7 @@ export function updateSteering(dt) {
     moveLane(seat, hold.dir);
   }
   hold.time += dt;
-  if (hold.time >= STEER_HOLD_TIME) {
+  if (hold.time >= hold.wait) {
     moveLane(seat, hold.dir * LANES.length); // clamped to the edge lane
     holds[seat] = null;
   }

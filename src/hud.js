@@ -8,6 +8,7 @@ import { state } from './state.js';
 import { perSeat, seat } from './seats.js';
 import { game, isRace, viewRect } from './views.js';
 import { controls } from './input.js';
+import { addPads, layoutPads, showNitro } from './touch.js';
 import { camera } from './scene.js';
 import { player } from './player.js';
 import { t } from './i18n.js';
@@ -39,6 +40,7 @@ const huds = perSeat((i) => {
     first.after(root);
   }
   const parts = Object.fromEntries(PARTS.map(name => [name.replace(/-(\w)/g, (_, c) => c.toUpperCase()), root.querySelector(`.${name}`)]));
+  addPads(i, root);
   return { root, ...parts, dots: [], side: 1 };
 });
 export const makeHuds = () => { for (let i = 0; i < game.seats; i++) huds(i); };
@@ -59,6 +61,7 @@ function layoutHuds() {
     const { x, y, w, h } = viewRect(i);
     Object.assign(huds(i).root.style, { inset: 'auto', left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   }
+  layoutPads();
 }
 window.addEventListener('resize', layoutHuds);
 
@@ -100,6 +103,7 @@ export function updateHud() {
   hud.health.classList.toggle('low', health <= 0.3);
   hud.speedArc.style.strokeDasharray = `${Math.min(100, (kmh / MAX_KMH) * 100)} 200`;
   hud.nitroArc.style.strokeDasharray = `${state.nitro} 200`;
+  showNitro(seat, state.nitro / state.nitroMax);
   hud.gauge.classList.toggle('boost', state.nitroActive);
   hud.flash.classList.toggle('boost', state.nitroActive);
 }

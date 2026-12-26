@@ -478,23 +478,57 @@ label.group-title { display: block; }
 #intro .chip { flex: none; min-width: 140px; }
 #intro.failed .load { display: none; }
 
-/* touch-only: hold to boost */
-#nitroBtn {
-  display: none;
-  position: fixed;
-  right: 20px;
-  bottom: calc(var(--edge) + 8px);
-  z-index: 30;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  font-size: 36px;
-  touch-action: none;
-  background: rgba(255, 120, 20, 0.35);
-  border: 2px solid #ffae3d;
+/* ---------- Touch controls (touch.js) ---------- */
+html:not(.touch) .touch-only, html.touch .key-only { display: none; }
+canvas { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.pads {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: var(--edge);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
 }
-#nitroBtn:active { background: rgba(60, 190, 255, 0.5); border-color: #7de0ff; }
-@media (pointer: coarse) { #nitroBtn { display: block; } }
+.pads.swap { flex-direction: row-reverse; }
+.pad-steer { display: flex; gap: 8px; }
+.pad-feet { display: grid; grid-template-columns: auto auto; gap: 8px; align-items: end; justify-items: end; }
+.pads.swap .pad-feet { direction: rtl; }
+.pads i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--pad);
+  height: var(--pad);
+  overflow: hidden;
+  font-style: normal;
+  border-radius: 14px;
+  background: rgba(8, 9, 12, 0.5);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  transition: transform 0.06s, background 0.06s;
+}
+.pads i.on { transform: scale(0.94); background: rgba(255, 255, 255, 0.42); border-color: #fff; }
+.pads svg { position: relative; width: 52%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: square; }
+.pads b { font-size: 15px; text-shadow: 0 1px 4px #000; }
+.pads [data-act="gas"] { height: calc(var(--pad) * 1.3); border-color: #3dff9a; }
+.pads [data-act="gas"].on { background: rgba(61, 255, 154, 0.45); }
+.pads [data-act="brake"] { border-color: #ff5a6e; }
+.pads [data-act="brake"].on { background: rgba(255, 70, 95, 0.55); }
+.pads [data-act="nitro"] { grid-column: 2; height: calc(var(--pad) * 0.8); border-color: #ffae3d; }
+.pads [data-act="nitro"]::before { content: ""; position: absolute; inset: auto 0 0; height: var(--fill, 100%); background: rgba(255, 150, 40, 0.55); } /* how much is left */
+.pads [data-act="nitro"].on { border-color: #7de0ff; }
+.pads [data-act="nitro"].on::before { background: rgba(60, 190, 255, 0.65); }
+.pads [data-act="nitro"] svg { fill: #fff; stroke: none; }
+/* no gas pedal: nitro takes its place, beside the brake */
+.pads[data-touch="auto"] [data-act="gas"] { display: none; }
+.pads[data-touch="auto"] [data-act="nitro"] { order: 1; height: var(--pad); }
+.pads[data-touch="swipe"] > div { display: none; }
+.pads:not([data-touch="swipe"]) .pad-hint { display: none; }
+.pad-hint { margin: 0 auto; font-size: 16px; font-weight: 700; text-shadow: 0 1px 6px #000; animation: hint 7s forwards; }
+@keyframes hint { 0%, 80% { opacity: 1; } to { opacity: 0; } }
+#settings .touch-only .row + .gpu { margin-bottom: 10px; }
+#pauseOverlay .group { margin-bottom: 4px; }
+#pauseOverlay .chip { padding-inline: 10px; }
 
 /* ---------- Results ---------- */
 #finalScore { font-size: 72px; font-weight: 900; line-height: 1; }
@@ -596,6 +630,12 @@ label.group-title { display: block; }
   .speed { font-size: 34px; }
   .nitro-label { bottom: 12px; }
   .score { font-size: 38px; }
+}
+html.touch :is(.hud, .hud.split) .gauge { left: 8px; top: calc(max(12px, env(safe-area-inset-top)) + 58px); bottom: auto; width: 104px; height: 104px; }
+html.touch :is(.hud, .hud.split) .speed { font-size: 27px; }
+html.touch :is(.hud, .hud.split) .nitro-label { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  html.touch .hud .gauge { top: calc(max(12px, env(safe-area-inset-top)) + 84px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .popup, .banner.show { animation-timing-function: linear; }

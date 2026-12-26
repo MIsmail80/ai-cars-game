@@ -73,6 +73,19 @@
         <span class="nitro-label" data-i18n="nitro">Nitro</span>
       </div>
     </div>
+    <!-- pictures only: touch.js reads the fingers -->
+    <div class="pads touch-only" dir="ltr" aria-hidden="true">
+      <div class="pad-steer">
+        <i data-act="left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></i>
+        <i data-act="right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></i>
+      </div>
+      <p class="pad-hint" data-i18n="swipeHint">↔ lanes · ↑ nitro · ↓ brake</p>
+      <div class="pad-feet">
+        <i data-act="nitro"><svg viewBox="0 0 24 24"><path d="M13.5 3L6 13.5h5L10 21l8-11h-5.2z" /></svg></i>
+        <i data-act="brake"><b data-i18n="brake">Brake</b></i>
+        <i data-act="gas"><b data-i18n="gas">Gas</b></i>
+      </div>
+    </div>
     <div class="popups"></div>
     <div class="banner"></div>
   </div>
@@ -85,7 +98,6 @@
   <button id="pauseBtn" class="icon-btn cut hidden" data-i18n-title="pause">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
   </button>
-  <button id="nitroBtn" class="hidden" data-i18n-title="nitro">🔥</button>
 
   <!-- ========== Game modes ========== -->
   <section class="screen hidden" data-screen="modes">
@@ -268,6 +280,12 @@
       <div id="settings">
         <p class="group-title" data-i18n="language">Language</p>
         <div id="langPicker" class="row"></div>
+        <div class="group touch-only">
+          <p class="group-title" data-i18n="touchControls">Touch controls</p>
+          <div class="row"><button class="chip" data-touch="pedals" data-i18n="touch_pedals">Pedals</button><button class="chip" data-touch="auto" data-i18n="touch_auto">Auto gas</button><button class="chip" data-touch="swipe" data-i18n="touch_swipe">Swipe</button></div>
+          <p class="gpu" data-touch-info></p>
+          <div class="row"><button id="touchSwap" class="chip" data-i18n="touchSwap">Left-handed: swap sides</button></div>
+        </div>
         <div class="group">
           <p class="group-title" data-i18n="timeOfDay">Time of day</p>
           <div class="row">
@@ -290,7 +308,7 @@
             <li data-i18n-html="helpKeys"><kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Sound</li>
             <li data-i18n-html="helpTwo"></li>
             <li data-i18n-html="helpPad"></li>
-            <li data-i18n-html="helpTouch">On mobile: touch the left or right side, 🔥 for nitro</li>
+            <li data-i18n-html="helpTouch">On mobile: arrows to steer, pedals for gas, brake and nitro. Two other ways to play are under Touch controls</li>
             <li data-i18n-html="helpCombo">Lightning and near misses raise the multiplier up to ×5</li>
             <li data-i18n-html="helpHealth">Every hit slows you down and costs health, harder hits cost more. At zero the run ends</li>
             <li data-i18n-html="helpRepair">The green + repairs your car, oil makes you slide</li>
@@ -332,7 +350,12 @@
       <h1 class="heading" data-i18n="paused">Paused</h1>
       <button id="resumeBtn" class="primary"><span data-i18n="resume">Resume</span></button>
       <button class="chip wide" data-to-menu data-i18n="home">Main menu</button>
-      <p class="credits" data-i18n-html="pauseHint">or press <kbd>P</kbd> / <kbd>Esc</kbd></p>
+      <div class="group touch-only">
+          <p class="group-title" data-i18n="touchControls">Touch controls</p>
+          <div class="row"><button class="chip" data-touch="pedals" data-i18n="touch_pedals">Pedals</button><button class="chip" data-touch="auto" data-i18n="touch_auto">Auto gas</button><button class="chip" data-touch="swipe" data-i18n="touch_swipe">Swipe</button></div>
+          <p class="gpu" data-touch-info></p>
+      </div>
+      <p class="credits key-only" data-i18n-html="pauseHint">or press <kbd>P</kbd> / <kbd>Esc</kbd></p>
     </div>
   </div>
 

@@ -25,6 +25,7 @@ import { clearEffects } from './effects.js';
 import { resetDayTime, getTimeMode, setTimeMode, updateDayNight, updateSceneColors } from './daynight.js';
 import { formatTime, toKmh, resetHud, setHudVisible, makeHuds } from './hud.js';
 import { setTogglePause, setToggleMute, clearKeys, padOf } from './input.js';
+import { getTouchMode, getTouchSwap, setTouchMode, setTouchSwap } from './touch.js';
 import { getQuality, setQuality, resize } from './postfx.js';
 import { gpuName, integratedGpu } from './scene.js';
 import { t, languages, getLang, setLang } from './i18n.js';
@@ -32,12 +33,11 @@ import { Sound } from '../sound.js';
 
 const $ = id => document.getElementById(id);
 const gameoverEl = $('gameover');
-const pauseBtn = $('pauseBtn'), pauseOverlay = $('pauseOverlay'), nitroBtn = $('nitroBtn');
+const pauseBtn = $('pauseBtn'), pauseOverlay = $('pauseOverlay');
 
 function setPlayingUI(on) {
   setHudVisible(on);
   pauseBtn.classList.toggle('hidden', !on);
-  nitroBtn.classList.toggle('hidden', !on || game.seats > 1);
 }
 
 function clearTraffic() {
@@ -343,6 +343,8 @@ const langButtons = languages.map(({ id, label, dir }) => {
   return el;
 });
 $('langPicker').append(...langButtons);
+const touchButtons = [...document.querySelectorAll('.chip[data-touch]')];
+const swapBtn = $('touchSwap');
 const glossBtn = $('glossToggle'), qualityBtn = $('qualityToggle');
 
 function refreshPickers() {
@@ -356,6 +358,13 @@ function refreshPickers() {
     el.classList.toggle('active', el.lang === getLang());
     el.setAttribute('aria-pressed', el.lang === getLang());
   });
+  touchButtons.forEach(el => {
+    el.classList.toggle('active', el.dataset.touch === getTouchMode());
+    el.setAttribute('aria-pressed', el.dataset.touch === getTouchMode());
+  });
+  for (const el of document.querySelectorAll('[data-touch-info]')) el.textContent = t(`touchInfo_${getTouchMode()}`);
+  swapBtn.classList.toggle('active', getTouchSwap());
+  swapBtn.setAttribute('aria-pressed', getTouchSwap());
   glossBtn.textContent = t(carGloss ? 'glossy' : 'matte');
   glossBtn.classList.toggle('active', !!carGloss);
   const high = getQuality() === 'high';
@@ -373,6 +382,10 @@ for (const el of modeButtons) {
     refreshPickers();
   });
 }
+for (const el of touchButtons) {
+  el.addEventListener('click', () => { setTouchMode(el.dataset.touch); refreshPickers(); });
+}
+swapBtn.addEventListener('click', () => { setTouchSwap(!getTouchSwap()); refreshPickers(); });
 glossBtn.addEventListener('click', () => { setCarGloss(carGloss ? 0 : 1); refreshPickers(); });
 qualityBtn.addEventListener('click', () => { setQuality(getQuality() === 'high' ? 'low' : 'high'); refreshPickers(); });
 
