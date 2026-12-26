@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wheelGeometry, wheelMat, tailMat, brakeMat } from './car.js';
+import { buildFireTruck } from './fireTruck.js';
 import { buildMotorcycle } from './motorcycle.js';
 import { buildCoupe, buildStockCar, buildWedge, toyWheel } from './toyCars.js';
 
-const BUILDERS = { motorcycle: buildMotorcycle, stockCar: buildStockCar, wedge: buildWedge, coupe: buildCoupe }; // models made in code
+const BUILDERS = { motorcycle: buildMotorcycle, stockCar: buildStockCar, wedge: buildWedge, coupe: buildCoupe, fireTruck: buildFireTruck }; // models made in code
 
 const loader = new GLTFLoader();
 const templates = new Map(); // model id → Promise<template>

@@ -39,6 +39,9 @@ models/car1/
 models/car2/
 models/car3/
 
+# Photos of the toy fire truck src/fireTruck.js is modelled on - kept locally only
+models/firecar/
+
 # Family photos the characters are modelled on - kept locally only
 models/Anas/
 models/Maryam/

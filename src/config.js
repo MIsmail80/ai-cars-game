@@ -31,6 +31,7 @@ export const STEER_HOLD_TIME = 0.28;
 //   exhaust           (optional) where the nitro flames come out (mirrored to both sides)
 //   plastic           (optional) shiny plastic instead of metallic paint
 //   bike              (optional) leans into turns and lifts a wheel instead of rolling like a car
+//   tall              (optional) taller than a car: shown from further away on a phone
 //   credit            (optional) attribution shown in the garage
 export const CAR_MODELS = [
   {
@@ -61,6 +62,7 @@ export const CAR_MODELS = [
     exhaust: { x: 0.228, y: 0.724, z: 0.98, scale: 0.5 },
     plastic: true,
     bike: true,
+    tall: true,
   },
   {
     id: 'wasp',
@@ -103,10 +105,26 @@ export const CAR_MODELS = [
     exhaust: { x: 0.4, y: 0.24, z: 1.96, scale: 0.9 },
     plastic: true,
   },
+  {
+    id: 'phoenix',
+    brand: 'PHOENIX',
+    name: 'RESCUE 180', // 180: the number of the fire brigade in Egypt
+    build: 'fireTruck',
+    length: 4.1,
+    paint: /^Paint$/,
+    wheels: { radius: 0.36, width: 0.26, x: 0.87, front: -1.138, rear: 0.99, rim: 0x2b2d34, spokes: 6, tread: true },
+    tail: { x: 0.6, y: 1.05, z: 1.775, w: 0.24, h: 0.1, brakeOnly: true },
+    color: 11,
+    width: 2.0,
+    box: { halfW: 0.95, halfL: 1.95 },
+    exhaust: { x: 0.45, y: 0.42, z: 2.07, scale: 0.9 },
+    plastic: true,
+    tall: true,
+  },
 ];
 
 export const BLACK_PAINT = 0x141418;
-export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff, 0x1e9bff, 0xffc400, BLACK_PAINT];
+export const CAR_COLORS = [0x00e5ff, 0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00, 0xffffff, 0x1e9bff, 0xffc400, BLACK_PAINT, 0xe01208];
 
 export const ENEMY_COLORS = [0xff3355, 0xffaa00, 0x9d4dff, 0x33ff88, 0xff66cc, 0xffee00];
 

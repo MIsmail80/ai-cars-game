@@ -188,7 +188,7 @@ export function updateGarage(dt) {
   const aspect = w / h;
   const wide = aspect > 1;
   let dist = 9.2 * clamp((wide ? 1.7 : 0.98) / aspect, 1, 2.6);
-  if (!wide && rig?.def.bike) dist *= 1.2; // a rider is taller than a car: keep clear of the title
+  if (!wide && rig?.def.tall) dist *= 1.2; // keep clear of the title
   const elevation = degToRad(17);
   garageCamera.position.set(0, 0.5 + Math.sin(elevation) * dist, Math.cos(elevation) * dist);
   garageCamera.lookAt(0, 0.5, 0);
