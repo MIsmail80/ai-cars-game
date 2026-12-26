@@ -11,6 +11,7 @@ import { track } from './tracks.js';
 import { scene } from './scene.js';
 import { state } from './state.js';
 import { obstacles } from './obstacles.js';
+import { drivers, tail, memory } from './world.js';
 
 const { damp, clamp } = THREE.MathUtils;
 
@@ -76,8 +77,7 @@ export function spawnEnemy() {
     cruise: type.speed[0] + Math.random() * (type.speed[1] - type.speed[0]),
     mass: type.mass, halfW: type.halfW, halfL: type.halfL,
     phase: 'keep', timer: 1 + Math.random() * 5,
-    passed: false, danger: -1, hit: 0,
-    bumped: false, shove: 0, prevDx: Infinity,
+    hit: 0, shove: 0, seen: [],
   });
   u.speed = u.cruise;
   e.rotation.set(0, 0, 0);
@@ -105,17 +105,19 @@ function wallAdjust(e, list) {
   return ahead ? 14 : behind ? -9 : 0;
 }
 
-function updateLaneChange(e, dt) {
+function updateLaneChange(e, dt, players) {
   const u = e.userData;
   u.timer -= dt;
-  const closing = Math.max(10, state.speed * state.nitroMul - u.speed);
-
   if (u.phase === 'keep') {
     if (u.timer > 0) return;
     u.timer = 2 + Math.random() * 5;
     // only start a change that finishes well before the player arrives
-    const doneBy = -40 - closing * (SIGNAL_TIME + CHANGE_TIME);
-    if (e.position.z > doneBy || Math.random() > 0.45) return;
+    const tooLate = players.some((p) => {
+      const doneBy = -40 - Math.max(10, p.speed - u.speed) * (SIGNAL_TIME + CHANGE_TIME);
+      const z = e.position.z - p.z;
+      return z > doneBy && z < 40;
+    });
+    if (tooLate || Math.random() > 0.45) return;
     const next = u.lane + (Math.random() < 0.5 ? -1 : 1);
     if (next < 0 || next >= LANES.length) return;
     if (!laneClear(next, e.position.z, 24, e) || makesWall(next, e.position.z, e)) return;
@@ -140,9 +142,8 @@ function updateLaneChange(e, dt) {
   u.signals[1].visible = blink && dir > 0;
 }
 
-// Returns the cars the player overtook this frame
-export function updateEnemies(move, dt) {
-  const passed = [];
+export function updateEnemies(dt) {
+  const players = drivers(), last = tail();
   const farthest = SPAWN_Z - (track.path ? 1400 : 110);
   const list = solids();
   for (let i = enemies.length - 1; i >= 0; i--) {
@@ -156,7 +157,7 @@ export function updateEnemies(move, dt) {
       e.rotation.y += u.hit * dt;
       u.hit = damp(u.hit, 0.0001, 1.5, dt);
     } else {
-      updateLaneChange(e, dt);
+      updateLaneChange(e, dt, players);
       // swiped by the player: pushed aside, then settles back into its lane
       if (u.phase !== 'change') {
         u.shove = damp(u.shove, 0, 5, dt);
@@ -171,16 +172,18 @@ export function updateEnemies(move, dt) {
         if (gap > -2 && gap < 13) target = Math.min(target, s.car.userData.speed - (gap < 6 ? 6 : 0));
       }
       // traffic behind brakes for the player, so a slowdown isn't punished twice
-      if (e.position.z > 0 && Math.abs(u.laneX - state.laneX) < 2.2) {
-        const gap = e.position.z - u.halfL - state.box.halfL;
-        if (gap > -1 && gap < 13) target = Math.min(target, state.speed * state.nitroMul - (gap < 6 ? 6 : 0));
+      for (const p of players) {
+        const z = e.position.z - p.z;
+        if (z <= 0 || Math.abs(u.laneX - p.laneX) >= 2.2) continue;
+        const gap = z - u.halfL - p.halfL;
+        if (gap > -1 && gap < 13) target = Math.min(target, p.speed - (gap < 6 ? 6 : 0));
       }
       target = Math.max(8, target);
       u.setBrake(target < u.speed - 1.5);
       u.speed = damp(u.speed, target, 2.2, dt);
     }
 
-    e.position.z += move - u.speed * dt;
+    e.position.z -= u.speed * dt;
     e.position.x = roadCenterX(e.position.z) + u.laneX;
     e.position.y = roadY(e.position.z);
     e.rotation.x = roadPitch(e.position.z);
@@ -189,14 +192,18 @@ export function updateEnemies(move, dt) {
     u.body.rotation.z = damp(u.body.rotation.z, slide * 0.012, 8, dt);
     for (const w of u.wheels) w.rotation.x -= u.speed * dt * 0.7;
 
-    if (!u.passed && e.position.z > 3.5 && !state.crashing) {
-      u.passed = true;
-      passed.push(e);
-    }
-    // gone behind the camera, or outran a braking player
-    if (e.position.z > DESPAWN_Z || e.position.z < farthest) release(i);
+    // gone behind everyone, or outran a braking player
+    if (e.position.z > DESPAWN_Z + last || e.position.z < farthest) release(i);
   }
-  return passed;
+}
+
+// The cars the seat in use has just overtaken
+export function overtaken() {
+  return enemies.filter((e) => {
+    const seen = memory(e.userData);
+    if (seen.passed || e.position.z <= 3.5) return false;
+    return (seen.passed = true);
+  });
 }
 
 export function clearEnemies() {

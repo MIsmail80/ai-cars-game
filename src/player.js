@@ -1,5 +1,5 @@
 // ============================================================
-//  Player — car instance, model selection, customization, driving feel
+//  Player — the cars of the players, their customization, driving feel
 // ============================================================
 
 import * as THREE from 'three';
@@ -9,156 +9,227 @@ import { createRig } from './models.js';
 import { scene, envMap } from './scene.js';
 import { registerNightLight } from './daynight.js';
 import { state } from './state.js';
+import { onSeat, perSeat } from './seats.js';
 import { roadCenterX, roadHeading, roadPitch, roadTurn, roadY } from './road.js';
-import { keys, updateSteering } from './input.js';
+import { controls, updateSteering } from './input.js';
 
 const { damp, clamp } = THREE.MathUtils;
 
-// ---------- Customization state ----------
-const savedGloss = Number(localStorage.getItem('nightRacerCarGloss') || 0);
-export let carGloss = savedGloss === 1 ? 1 : 0;
-export let carModelIdx = Math.max(0, CAR_MODELS.findIndex(m => m.id === localStorage.getItem('nightRacerCarModel')));
-export let carColorIdx = savedColor(CAR_MODELS[carModelIdx]);
+// ---------- A car on the road: of a player here, or of one far away ----------
+// group → body (sprung mass: rolls/pitches) + wheels (stay on the road)
+export class Car {
+  constructor() {
+    this.group = new THREE.Group();
+    this.body = new THREE.Group();
+    this.fallback = buildCar('sports', 0xffffff); // shown until the model arrives (or if it fails to load)
+    this.group.add(this.body, this.fallback);
+    this.def = CAR_MODELS[0];
+    this.rig = null;
+    this.request = 0;
+    this.settle();
+    scene.add(this.group);
+  }
 
-// Every car remembers its own colour (one shared colour was saved before)
-function savedColor({ id, color }) {
-  const saved = localStorage.getItem(`nightRacerCarColor_${id}`) ?? (color === undefined ? localStorage.getItem('nightRacerCarColor') : null);
-  const idx = Number(saved ?? color ?? 0);
-  return idx in CAR_COLORS ? idx : 0;
+  async setModel(def, hex, gloss) {
+    const id = ++this.request;
+    this.def = def;
+    this.setPaint(hex, gloss);
+    this.group.userData.shadow?.removeFromParent();
+    this.group.userData.shadow = contactShadow(def.width ?? 1.8, def.length);
+    this.group.add(this.group.userData.shadow);
+    let next = null;
+    try {
+      next = await createRig(def, envMap);
+    } catch (err) {
+      console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
+    }
+    if (id !== this.request) { next?.dispose(); return; } // a newer choice won
+    this.rig?.dispose();
+    this.rig = next;
+    this.fallback.visible = !next;
+    if (!next) return;
+    this.body.add(next.chassis);
+    this.group.add(next.running);
+    next.setPaint(...this.paint);
+  }
+
+  setPaint(hex, gloss) {
+    this.paint = [hex, gloss];
+    this.fallback.userData.setColor(hex);
+    this.rig?.setPaint(hex, gloss);
+  }
+
+  get box() { return this.def.box ?? PLAYER_BOX; }
+
+  // back to rest: no lean, no spin
+  settle() { this.yaw = this.roll = this.pitch = this.spin = this.spinVel = 0; }
+
+  // Put the car on the road, z units behind the seat in use
+  place(laneX, z = 0) {
+    this.group.position.set(roadCenterX(z) + laneX, roadY(z), z);
+    this.group.rotation.set(roadPitch(z), roadHeading(z) + this.yaw + this.spin, 0);
+  }
+
+  // The cosmetic motion of the body and the wheels. m: speed, lateralVel, braking
+  pose(m, dt, move) {
+    this.body.rotation.set(this.pitch, 0, this.roll);
+    // suspension: fine road buzz that grows with speed
+    const t = performance.now() * 0.001;
+    const v = m.speed / state.maxSpeed;
+    this.body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v;
+    // a car squats; a bike pivots on one wheel, so the other one lifts off the road
+    this.body.position.y += this.def.bike ? Math.abs(this.pitch) * this.box.halfL * 0.7 : -Math.abs(this.pitch) * 0.4;
+    for (const w of this.rig?.wheels ?? []) w.rotation.x -= move * 0.7;
+    const steer = clamp(-m.lateralVel * 0.025 + roadTurn(-12, 0), -0.5, 0.5);
+    for (const p of this.rig?.pivots ?? []) p.rotation.y = damp(p.rotation.y, steer, 14, dt);
+    this.rig?.setBrake(m.braking);
+    this.fallback.userData.setBrake(m.braking);
+  }
+
+  // The nose points into a lane change; a car's body leans to the outside, a bike to the inside
+  lean(lateralVel, curve, wobble, dt) {
+    this.yaw = damp(this.yaw, -lateralVel * 0.018 + wobble * 0.09, 14, dt);
+    const lean = this.def.bike
+      ? clamp(curve * 0.12 - lateralVel * 0.034, -0.55, 0.55)
+      : clamp(lateralVel * 0.006 - curve * 0.03, -0.11, 0.11);
+    this.roll = damp(this.roll, lean + wobble * (this.def.bike ? 0.1 : 0.03), 9, dt);
+  }
+
+  dispose() {
+    this.request++;
+    this.rig?.dispose();
+    this.group.removeFromParent();
+  }
 }
 
-export function setCarColor(idx) {
-  carColorIdx = idx;
-  localStorage.setItem(`nightRacerCarColor_${CAR_MODELS[carModelIdx].id}`, carColorIdx);
-  applyCarCustomization();
-}
+// ---------- The players' cars ----------
+export const cars = perSeat(() => new Car());
+export let player = cars(0).group; // of the seat in use
+onSeat((i) => { player = cars(i).group; });
 
-export function setCarGloss(g) {
-  carGloss = g;
-  localStorage.setItem('nightRacerCarGloss', carGloss);
-  applyCarCustomization();
-}
-
-// ---------- Player car ----------
-// player → body (sprung mass: rolls/pitches) + wheels (stay on the road)
-export const player = new THREE.Group();
-export const body = new THREE.Group();
-player.add(body);
-scene.add(player);
-
-let rig = null; // the loaded model (see models.js)
-
-// Simple car shown until the model arrives (or if it fails to load)
-const fallback = buildCar('sports', CAR_COLORS[carColorIdx]);
-player.add(fallback);
-
-export function applyCarCustomization() {
-  fallback.userData.setColor(CAR_COLORS[carColorIdx]);
-  rig?.setPaint(CAR_COLORS[carColorIdx], carGloss);
-}
-
-// ---------- Lights ----------
+// ---------- Lights: one set, on the car whose view is being drawn ----------
+const lights = new THREE.Group();
 const underGlow = new THREE.PointLight(0x00fff0, 3, 7);
 underGlow.position.set(0, 0.35, 0.4);
-player.add(underGlow);
 registerNightLight(underGlow, 3, 0);
-
 // raised above the car so it lights the road more than the backs of other cars
 const headLight = new THREE.SpotLight(0xfff0d0, 420, 90, 0.4, 1, 1.5);
 headLight.position.set(0, 7, 2);
 headLight.target.position.set(0, 0, -24);
-player.add(headLight, headLight.target);
 registerNightLight(headLight, 420, 0);
-
-// ---------- Model selection ----------
-let modelRequest = 0;
-export async function setCarModel(idx) {
-  const id = ++modelRequest;
-  carModelIdx = idx;
-  const def = CAR_MODELS[idx];
-  localStorage.setItem('nightRacerCarModel', def.id);
-  carColorIdx = savedColor(def);
-  state.box = def.box ?? PLAYER_BOX;
-  player.userData.shadow?.removeFromParent();
-  player.userData.shadow = contactShadow(def.width ?? 1.8, def.length);
-  player.add(player.userData.shadow);
-  let next = null;
-  try {
-    next = await createRig(def, envMap);
-  } catch (err) {
-    console.warn('تعذر تحميل موديل السيارة — استخدام الموديل البسيط', err);
-  }
-  if (id !== modelRequest) { next?.dispose(); return; } // a newer choice won
-  rig?.dispose();
-  rig = next;
-  fallback.visible = !rig;
-  if (!rig) return;
-  body.add(rig.chassis);
-  player.add(rig.running);
-  applyCarCustomization();
+lights.add(underGlow, headLight, headLight.target);
+lights.matrixAutoUpdate = false;
+scene.add(lights);
+// They follow the car instead of being part of it: when a car blinks after a wreck, lights
+// that come and go would have the graphics card rebuild every shader, and the game stops for that.
+export function takeLights() {
+  if (player.matrixAutoUpdate) player.updateMatrix();
+  lights.matrix.copy(player.matrix);
+  lights.matrixWorldNeedsUpdate = true;
 }
-setCarModel(carModelIdx);
 
-const onBike = () => !!CAR_MODELS[carModelIdx].bike;
+// ---------- Customization: each player's own car, and every car's own colour ----------
+const suffix = who => (who ? '_p2' : '');
+const DEFAULT_MODEL = ['ae86', 'wasp'];
+const modelIndex = id => CAR_MODELS.findIndex(m => m.id === id);
+
+function savedColor({ id, color }, who) {
+  const legacy = who === 0 && color === undefined ? localStorage.getItem('nightRacerCarColor') : null; // one shared colour was saved before
+  const idx = Number(localStorage.getItem(`nightRacerCarColor_${id}${suffix(who)}`) ?? legacy ?? color ?? 0);
+  return idx in CAR_COLORS ? idx : 0;
+}
+
+function savedChoice(who) {
+  const saved = modelIndex(localStorage.getItem(`nightRacerCarModel${suffix(who)}`));
+  const model = saved < 0 ? modelIndex(DEFAULT_MODEL[who]) : saved;
+  return {
+    model,
+    color: savedColor(CAR_MODELS[model], who),
+    gloss: localStorage.getItem(`nightRacerCarGloss${suffix(who)}`) === '1' ? 1 : 0,
+  };
+}
+const choices = perSeat(savedChoice);
+export const carChoice = who => choices(who);
+
+// The player whose car the menu is changing
+let editing = 0;
+export let { model: carModelIdx, color: carColorIdx, gloss: carGloss } = choices(0);
+function refresh() { ({ model: carModelIdx, color: carColorIdx, gloss: carGloss } = choices(editing)); }
+export function editCar(who) { editing = who; refresh(); }
+
+export function setCarColor(idx) {
+  choices(editing).color = idx;
+  localStorage.setItem(`nightRacerCarColor_${CAR_MODELS[carModelIdx].id}${suffix(editing)}`, idx);
+  refresh();
+  cars(editing).setPaint(CAR_COLORS[idx], carGloss);
+}
+
+export function setCarGloss(g) {
+  choices(editing).gloss = g;
+  localStorage.setItem(`nightRacerCarGloss${suffix(editing)}`, g);
+  refresh();
+  cars(editing).setPaint(CAR_COLORS[carColorIdx], g);
+}
+
+export function setCarModel(idx) {
+  const choice = choices(editing);
+  choice.model = idx;
+  choice.color = savedColor(CAR_MODELS[idx], editing);
+  localStorage.setItem(`nightRacerCarModel${suffix(editing)}`, CAR_MODELS[idx].id);
+  refresh();
+  loadCar(editing);
+}
+
+export function loadCar(who) {
+  const { model, color, gloss } = choices(who);
+  return cars(who).setModel(CAR_MODELS[model], CAR_COLORS[color], gloss);
+}
+export const firstCar = loadCar(0);
 
 // ---------- Placement ----------
-let yaw = 0, roll = 0, pitch = 0, spin = 0;
-
-export function resetPlayer() {
-  yaw = roll = pitch = spin = 0;
-  placePlayer(0, 0);
+export function resetPlayer(lane = 1) {
+  const car = cars();
+  car.settle();
+  car.group.visible = true;
+  state.box = car.box;
+  state.targetLane = lane;
+  state.laneX = LANES[lane];
+  finish(0, 0);
 }
 
-// Put the car on the road and apply the cosmetic body motion
-function placePlayer(dt, move) {
-  player.position.set(roadCenterX(0) + state.laneX, roadY(0), 0);
-  player.rotation.set(roadPitch(0), roadHeading(0) + yaw + spin, 0);
-  body.rotation.set(pitch, 0, roll);
-  // suspension: fine road buzz that grows with speed
-  const t = performance.now() * 0.001;
-  const v = state.speed / state.maxSpeed;
-  body.position.y = (Math.sin(t * 31) * 0.006 + Math.sin(t * 17.3) * 0.009) * v;
-  // a car squats; a bike pivots on one wheel, so the other one lifts off the road
-  body.position.y += onBike() ? Math.abs(pitch) * state.box.halfL * 0.7 : -Math.abs(pitch) * 0.4;
-  for (const w of rig?.wheels ?? []) w.rotation.x -= move * 0.7;
-  const steer = clamp(-state.lateralVel * 0.025 + roadTurn(-12, 0), -0.5, 0.5);
-  for (const p of rig?.pivots ?? []) p.rotation.y = damp(p.rotation.y, steer, 14, dt);
-  rig?.setBrake(state.braking);
-  fallback.userData.setBrake(state.braking);
+function finish(dt, move) {
+  cars().place(state.laneX);
+  cars().pose(state, dt, move);
 }
 
-// Menu / game-over: the car cruises gently (or sits still after a crash)
+// Before the start / results: the car rests
 export function updatePlayerIdle(dt, move) {
+  const car = cars();
   state.braking = state.ended;
-  if (!state.ended) {
-    state.laneX = damp(state.laneX, 0, 4, dt);
-    state.lateralVel = 0;
-    yaw = damp(yaw, 0, 4, dt);
-    spin = damp(spin, 0, 4, dt);
-  }
-  roll = damp(roll, 0, 4, dt);
-  pitch = damp(pitch, 0, 4, dt);
-  placePlayer(dt, move);
+  car.roll = damp(car.roll, 0, 4, dt);
+  car.pitch = damp(car.pitch, 0, 4, dt);
+  finish(dt, move);
 }
 
-// ---------- Crash: the car spins out while the world slows down ----------
-let spinVel = 0;
-export function startSpin(dir) { spinVel = dir * 5.5; }
+// ---------- Crash: the car spins out ----------
+export function startSpin(dir) { cars().spinVel = dir * 5.5; }
 
 export function updatePlayerCrash(dt, move) {
+  const car = cars();
   state.speed = damp(state.speed, 0, 2.2, dt);
-  spinVel = damp(spinVel, 0, 1.6, dt);
-  spin += spinVel * dt;
-  state.laneX = clamp(state.laneX + spinVel * 0.5 * dt, -6, 6);
-  pitch = damp(pitch, 0.05, 6, dt);
-  roll = damp(roll, -spinVel * 0.03, 6, dt);
+  car.spinVel = damp(car.spinVel, 0, 1.6, dt);
+  car.spin += car.spinVel * dt;
+  state.laneX = clamp(state.laneX + car.spinVel * 0.5 * dt, -6, 6);
+  car.pitch = damp(car.pitch, 0.05, 6, dt);
+  car.roll = damp(car.roll, -car.spinVel * 0.03, 6, dt);
   state.braking = true;
-  placePlayer(dt, move);
+  finish(dt, move);
 }
 
 // ---------- Hit: costs speed and throws the car off line, the race goes on ----------
 // hit: an entry of HITS — force: 0.5–2 — side: direction the car is thrown (-1 / 1)
 export function bumpPlayer(hit, force, side) {
+  const car = cars();
   const k = 0.6 + 0.4 * force;
   state.speed *= state.nitroMul * Math.pow(hit.speedKept, force);
   state.nitroMul = 1;
@@ -167,8 +238,8 @@ export function bumpPlayer(hit, force, side) {
   state.stunTimer = hit.stun * k;
   state.lateralVel = side * hit.push * k;
   state.longAccel = -45 * k; // nose dives
-  yaw += side * hit.yaw * k;
-  roll += side * hit.yaw * 0.5 * k;
+  car.yaw += side * hit.yaw * k;
+  car.roll += side * hit.yaw * 0.5 * k;
 }
 
 // ---------- Per-frame player update ----------
@@ -176,11 +247,11 @@ export function bumpPlayer(hit, force, side) {
 export function updatePlayer(dt, move) {
   // --- speed control ---
   const prevSpeed = state.speed * state.nitroMul;
-  const accelerating = keys.ArrowUp || keys.KeyW;
-  state.braking = !!(keys.ArrowDown || keys.KeyS);
+  const { gas, brake } = controls();
+  state.braking = brake;
   state.stunTimer = Math.max(0, state.stunTimer - dt);
   const stunned = state.stunTimer > 0; // just hit something: brakes only, no power
-  if (accelerating && !stunned) state.speed += state.accel * dt;
+  if (gas && !stunned) state.speed += state.accel * dt;
   else if (state.braking) state.speed -= state.brake * dt;
   else if (!stunned) {
     const rate = state.speed < state.baseCruise ? 16 : state.drag;
@@ -214,17 +285,12 @@ export function updatePlayer(dt, move) {
   state.lateralVel = (prevLat - omega * tmp) * decay;
 
   // --- body motion ---
+  const car = cars();
   const longAccel = dt > 0 ? (state.speed * state.nitroMul - prevSpeed) / dt : 0;
   state.longAccel = damp(state.longAccel, longAccel, 8, dt);
   const curve = roadTurn(-8, 8) * state.speed * state.nitroMul; // centripetal load
   const wobble = loose ? Math.sin(state.elapsed * 22) * (slippery ? 1 : Math.min(1, state.stunTimer)) : 0;
-
-  // nose points into the lane change; a car's body leans to the outside, a bike to the inside
-  yaw = damp(yaw, -state.lateralVel * 0.018 + wobble * 0.09, 14, dt);
-  const lean = onBike()
-    ? clamp(curve * 0.12 - state.lateralVel * 0.034, -0.55, 0.55)
-    : clamp(state.lateralVel * 0.006 - curve * 0.03, -0.11, 0.11);
-  roll = damp(roll, lean + wobble * (onBike() ? 0.1 : 0.03), 9, dt);
-  pitch = damp(pitch, clamp(state.longAccel * 0.0011, -0.055, 0.045), 9, dt);
-  placePlayer(dt, move);
+  car.lean(state.lateralVel, curve, wobble, dt);
+  car.pitch = damp(car.pitch, clamp(state.longAccel * 0.0011, -0.055, 0.045), 9, dt);
+  finish(dt, move);
 }

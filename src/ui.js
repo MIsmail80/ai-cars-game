@@ -2,34 +2,42 @@
 //  UI — overlays, start/game-over/pause flow, customization pickers
 // ============================================================
 
-import { state, resetState, saveBest } from './state.js';
+import { state, freshSeat, resetState, saveBest } from './state.js';
+import { useSeat } from './seats.js';
+import { game, isRace } from './views.js';
 import { resetRoad } from './road.js';
 import { CAR_MODELS, CAR_COLORS, BLACK_PAINT } from './config.js';
 import { TRACKS, track, trackIdx, setTrack } from './tracks.js';
-import { resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
+import { cars, loadCar, editCar, resetPlayer, setCarColor, setCarGloss, setCarModel, carColorIdx, carGloss, carModelIdx } from './player.js';
+import { editDriver } from './characters.js';
+import { race, resetRace, clearRace, standings } from './race.js';
+import { listen, invited, backToLobby } from './lobby.js';
+import { leaveRoom, room } from './net.js';
+import { portrait } from './dressingRoom.js';
 import { showCar, setGaragePaint, turnCar, holdCar } from './garage.js';
 import { dragToTurn } from './drag.js';
-import './driverSelect.js'; // the driver screen and portraits wire themselves up
+import { openScreen, closeMenu, screenEl } from './menu.js';
+import { refreshNames, refreshFaces } from './driverSelect.js';
 import { clearEnemies } from './enemies.js';
 import { clearCollectibles } from './collectibles.js';
 import { clearObstacles } from './obstacles.js';
 import { clearEffects } from './effects.js';
 import { resetDayTime, getTimeMode, setTimeMode, updateDayNight, updateSceneColors } from './daynight.js';
-import { formatTime, toKmh, resetHud, setHudVisible } from './hud.js';
-import { setTogglePause, setToggleMute, clearKeys } from './input.js';
-import { getQuality, setQuality } from './postfx.js';
+import { formatTime, toKmh, resetHud, setHudVisible, makeHuds } from './hud.js';
+import { setTogglePause, setToggleMute, clearKeys, padOf } from './input.js';
+import { getQuality, setQuality, resize } from './postfx.js';
 import { gpuName, integratedGpu } from './scene.js';
 import { t, languages, getLang, setLang } from './i18n.js';
 import { Sound } from '../sound.js';
 
 const $ = id => document.getElementById(id);
-const overlay = $('overlay'), gameoverEl = $('gameover');
+const gameoverEl = $('gameover');
 const pauseBtn = $('pauseBtn'), pauseOverlay = $('pauseOverlay'), nitroBtn = $('nitroBtn');
 
 function setPlayingUI(on) {
   setHudVisible(on);
   pauseBtn.classList.toggle('hidden', !on);
-  nitroBtn.classList.toggle('hidden', !on);
+  nitroBtn.classList.toggle('hidden', !on || game.seats > 1);
 }
 
 function clearTraffic() {
@@ -41,16 +49,19 @@ function clearTraffic() {
 
 // ---------- Pause ----------
 export function togglePause() {
-  if (!state.running || state.crashing) return;
-  state.paused = !state.paused;
+  if (!state.running || (state.crashing && !isRace())) return;
+  const open = pauseOverlay.classList.contains('hidden');
+  pauseOverlay.classList.toggle('hidden', !open);
+  pauseBtn.classList.toggle('hidden', open);
+  if (open) $('resumeBtn').focus({ focusVisible: false });
+  else document.activeElement?.blur();
+  if (game.mode === 'online') return; // the others drive on, and so does this car
+  state.paused = open;
   clearKeys();
-  pauseOverlay.classList.toggle('hidden', !state.paused);
-  pauseBtn.classList.toggle('hidden', state.paused);
   if (state.paused) {
     Sound.stopEngine();
     Sound.stopMusic();
   } else {
-    document.activeElement?.blur();
     Sound.resume();
     Sound.startEngine();
     Sound.startMusic();
@@ -71,25 +82,37 @@ setToggleMute(toggleMute);
 muteBtn.addEventListener('click', toggleMute);
 
 // ---------- Start / Game over ----------
-export function startGame() {
+// online: { track, seed, lane } from the server, so that everybody gets the same race
+function startGame(online = null) {
   document.activeElement?.blur(); // Space is nitro, not "click the button again"
   clearKeys();
-  resetState();
-  resetRoad();
-  resetPlayer();
   clearTraffic();
+  if (online) setTrack(TRACKS[online.track] ? online.track : 0);
+  game.seats = game.mode === 'local' ? 2 : 1;
+  resize();
+  makeHuds();
+  refreshFaces();
+  resetState();
+  const phase = online?.seed ?? Math.random() * 100;
+  for (let i = game.seats - 1; i >= 0; i--) { // ends with the first player in use
+    useSeat(i);
+    Object.assign(state, freshSeat());
+    resetRoad(phase);
+    resetPlayer(isRace() ? [0, 2][i + (online?.lane ?? 0) % 2] : 1);
+    resetHud();
+  }
+  if (isRace()) resetRace();
+  else clearRace();
 
   resetDayTime();
   updateSceneColors(1, true);
   updateDayNight(0); // apply the chosen mode immediately
 
-  resetHud();
-  setPlayingUI(true);
   pauseOverlay.classList.add('hidden');
-  overlay.classList.add('hidden');
-  toggleSettings(false);
-  fadeIn();
   gameoverEl.classList.add('hidden');
+  closeMenu();
+  setPlayingUI(true);
+  fadeIn();
 
   Sound.init();
   Sound.resume();
@@ -97,12 +120,52 @@ export function startGame() {
   Sound.startMusic();
 }
 
+// Mashed nitro buttons must not press "Play again" by accident
+function focusResults() {
+  setTimeout(() => { if (state.ended) $('restartBtn').focus({ focusVisible: false }); }, 900);
+}
+
+// ---------- Race results ----------
+export function raceOver() {
+  Object.assign(state, { running: false, ended: true, speed: 0 });
+  pauseOverlay.classList.add('hidden');
+  Sound.stopEngine();
+  Sound.stopMusic();
+  setPlayingUI(false);
+  gameoverEl.classList.add('race');
+  refreshStandings();
+  gameoverEl.classList.remove('hidden');
+  focusResults();
+}
+
+function refreshStandings() {
+  if (!state.ended || !isRace()) return;
+  const list = standings();
+  $('raceTitle').textContent = t('wins', { name: list[0].name });
+  $('standings').replaceChildren(...list.map((r, i) => {
+    const row = document.createElement('li');
+    const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+    const name = cell('b', r.name);
+    name.dir = 'auto';
+    const result = r.time !== undefined ? r.time.toFixed(2) + 's'
+      : r.gone ? t('left') : r.me ? `${Math.min(99, Math.floor(r.distance / race.length * 100))}%` : t('onTrack');
+    row.append(cell('i', i + 1), Object.assign(new Image(), { src: portrait(r.driver, r.outfit, 'face'), alt: '' }), name, cell('span', result));
+    row.classList.toggle('me', game.mode === 'online' && r.me);
+    return row;
+  }));
+}
+listen({
+  start: ({ track: idx, seed }) => startGame({ track: idx, seed, lane: Math.max(0, room.players.findIndex(p => p.id === room.you)) }),
+  finish: refreshStandings,
+});
+
 // Called once the crash sequence has finished
 export function gameOver() {
   state.running = false;
   state.crashing = false;
   state.ended = true;
   state.speed = 0;
+  gameoverEl.classList.remove('race');
   Sound.stopMusic();
   setPlayingUI(false);
 
@@ -118,6 +181,7 @@ export function gameOver() {
   if (newBest) Sound.newBest();
   refreshBest();
   gameoverEl.classList.remove('hidden');
+  focusResults();
 }
 
 function refreshBest() {
@@ -134,25 +198,88 @@ function fadeIn() {
   fade.classList.add('run');
 }
 
-$('startBtn').addEventListener('click', startGame);
-$('restartBtn').addEventListener('click', startGame);
-$('menuBtn').addEventListener('click', () => {
+// From the results, or from a paused race that is abandoned
+function leaveRace(next) {
   clearTraffic();
-  state.ended = false;
+  clearRace();
+  Object.assign(state, { running: false, paused: false, ended: false });
+  setPlayingUI(false);
+  if (game.seats > 1) cars(1).group.visible = false;
+  game.seats = 1;
+  resize();
+  Sound.stopEngine();
+  Sound.stopMusic();
+  pauseOverlay.classList.add('hidden');
   gameoverEl.classList.add('hidden');
-  overlay.classList.remove('hidden');
+  refreshTrack(); // the host of an online race chose it
+  next();
+}
+for (const el of document.querySelectorAll('[data-to-menu]')) {
+  el.addEventListener('click', () => leaveRace(() => { leaveRoom(); openScreen('home'); }));
+}
+$('startBtn').addEventListener('click', () => (game.mode === 'online' ? openScreen('online') : startGame()));
+$('restartBtn').addEventListener('click', () => {
+  if (game.mode !== 'online') startGame();
+  else leaveRace(room.code ? backToLobby : () => openScreen('online'));
 });
 
-// ---------- Car select ----------
-const prevBtn = $('prevCar'), nextBtn = $('nextCar');
+// ---------- Game mode ----------
+const tabs = [...document.querySelectorAll('[data-player]')];
+let editing = 0;
 
+function setMode(mode) {
+  game.mode = mode;
+  $('players').classList.toggle('hidden', mode !== 'local');
+  if (mode === 'local') loadCar(1);
+  refreshMode();
+  if (editing) editPlayer(0);
+}
+function refreshMode() {
+  $('modeName').textContent = t(`mode_${game.mode}`);
+  $('startBtn').firstElementChild.textContent = t(game.mode === 'online' ? 'findRace' : 'play');
+  $('homeBest').classList.toggle('hidden', isRace());
+  refreshTabs();
+}
+function refreshTabs() {
+  tabs.forEach((el, i) => {
+    el.classList.toggle('active', i === editing);
+    el.setAttribute('aria-pressed', i === editing);
+    el.lastElementChild.textContent = t(padOf(i) ? 'controller' : matchMedia('(pointer: coarse)').matches ? 'touchSide' : `keys${i + 1}`);
+  });
+}
+for (const type of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(type, refreshTabs);
+
+// Both players choose on the same screen, in turns
+function editPlayer(i) {
+  const dir = Math.sign(i - editing);
+  editing = i;
+  editCar(i);
+  editDriver(i);
+  showCar(carModelIdx, dir);
+  refreshTabs();
+  refreshCar();
+  refreshPickers();
+  refreshNames();
+}
+tabs.forEach((el, i) => el.addEventListener('click', () => { if (i !== editing) editPlayer(i); }));
+
+for (const el of document.querySelectorAll('[data-play]')) {
+  el.addEventListener('click', () => { setMode(el.dataset.play); openScreen('home'); });
+}
+// Where the game opens: the modes, or straight in the lobby with a friend's link
+export function firstScreen() {
+  if (!invited) return 'modes';
+  setMode('online');
+  return 'online';
+}
+
+// ---------- Car select ----------
 function refreshCar() {
   const { brand, name, credit, paint } = CAR_MODELS[carModelIdx];
   $('carBrand').textContent = brand;
   $('carName').textContent = name;
   $('carCount').textContent = `${carModelIdx + 1} / ${CAR_MODELS.length}`;
   $('carPaint').classList.toggle('hidden', !paint);
-  prevBtn.disabled = nextBtn.disabled = CAR_MODELS.length < 2;
 
   const line = $('carCredit');
   line.replaceChildren();
@@ -163,48 +290,48 @@ function refreshCar() {
 
 function cycleCar(dir) {
   const n = CAR_MODELS.length;
-  if (n < 2) return;
   setCarModel((carModelIdx + dir + n) % n);
   showCar(carModelIdx, dir);
   refreshCar();
   refreshPickers(); // each car has its own colour
 }
-prevBtn.addEventListener('click', () => cycleCar(-1));
-nextBtn.addEventListener('click', () => cycleCar(1));
-dragToTurn(overlay, turnCar, holdCar);
+$('prevCar').addEventListener('click', () => cycleCar(-1));
+$('nextCar').addEventListener('click', () => cycleCar(1));
+for (const name of ['home', 'tracks', 'settings', 'online']) dragToTurn(screenEl(name), turnCar, holdCar);
 
 // ---------- Track select ----------
-const thumbs = TRACKS.map(({ id }) => Object.assign(new Image(), { src: `assets/tracks/${id}.jpg` })); // preloaded
+const trackCards = TRACKS.map(({ id }, i) => {
+  const card = Object.assign(document.createElement('button'), { className: 'track-card' });
+  card.append(Object.assign(new Image(), { src: `assets/tracks/${id}.jpg`, alt: '' }), document.createElement('b'), document.createElement('span'));
+  card.addEventListener('click', () => chooseTrack(i));
+  return card;
+});
+$('trackList').append(...trackCards);
 
 function refreshTrack() {
-  $('trackThumb').src = thumbs[trackIdx].src;
-  $('trackName').textContent = t(`track_${track.id}`);
-  $('trackCount').textContent = `${trackIdx + 1} / ${TRACKS.length}`;
+  $('homeTrack').textContent = t(`track_${track.id}`);
+  trackCards.forEach((card, i) => {
+    card.classList.toggle('selected', i === trackIdx);
+    card.setAttribute('aria-pressed', i === trackIdx);
+    card.children[1].textContent = t(`track_${TRACKS[i].id}`);
+    card.children[2].textContent = t(`trackInfo_${TRACKS[i].id}`);
+  });
 }
 
-function cycleTrack(dir) {
-  setTrack((trackIdx + dir + TRACKS.length) % TRACKS.length);
+function chooseTrack(i) {
+  setTrack((i + TRACKS.length) % TRACKS.length);
   refreshTrack();
 }
-$('prevTrack').addEventListener('click', () => cycleTrack(-1));
-$('nextTrack').addEventListener('click', () => cycleTrack(1));
-
-// ---------- Settings panel ----------
-const settingsBtn = $('settingsBtn');
-function toggleSettings(open) {
-  $('settings').classList.toggle('hidden', !open);
-  settingsBtn.setAttribute('aria-expanded', open);
-}
-settingsBtn.addEventListener('click', () => toggleSettings($('settings').classList.contains('hidden')));
 
 window.addEventListener('keydown', (e) => {
-  if (overlay.classList.contains('hidden')) return;
-  if (e.code === 'Escape') toggleSettings(false);
-  else if (e.code === 'ArrowLeft' && !e.repeat) cycleCar(-1);
-  else if (e.code === 'ArrowRight' && !e.repeat) cycleCar(1);
-  else if (e.code === 'ArrowUp' && !e.repeat) cycleTrack(-1);
-  else if (e.code === 'ArrowDown' && !e.repeat) cycleTrack(1);
-  else if (e.code === 'Enter' && !e.repeat && !e.target.closest?.('button, a, summary')) startGame();
+  if (e.repeat) return;
+  if (state.menu === 'home') {
+    if (e.code === 'ArrowLeft') cycleCar(-1);
+    else if (e.code === 'ArrowRight') cycleCar(1);
+  } else if (state.menu === 'tracks') {
+    if (e.code === 'ArrowUp') chooseTrack(trackIdx - 1);
+    else if (e.code === 'ArrowDown') chooseTrack(trackIdx + 1);
+  }
 });
 
 // ---------- Pickers ----------
@@ -212,7 +339,7 @@ const colorButtons = [...document.querySelectorAll('.color-swatch')];
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const langButtons = languages.map(({ id, label, dir }) => {
   const el = Object.assign(document.createElement('button'), { className: 'chip', textContent: label, lang: id, dir });
-  el.addEventListener('click', () => { setLang(id); refreshPickers(); refreshCar(); refreshTrack(); });
+  el.addEventListener('click', () => { setLang(id); refreshPickers(); refreshCar(); refreshTrack(); refreshMode(); });
   return el;
 });
 $('langPicker').append(...langButtons);
@@ -256,4 +383,5 @@ refreshBest();
 refreshPickers();
 refreshCar();
 refreshTrack();
-showCar(carModelIdx);
+refreshMode();
+export const carShown = showCar(carModelIdx); // main.js ends the intro after this

@@ -102,6 +102,7 @@ garageScene.add(floor);
 const HERO_ANGLE = -2.3; // nose toward the camera's lower right
 const stand = new THREE.Group();
 garageScene.add(stand);
+const rigs = new Map(); // model id → Promise<rig>
 let rig = null, shadow = null;
 let paint = [0xffffff, 0];
 let request = 0;
@@ -118,18 +119,37 @@ export function setGaragePaint(hex, gloss) {
   rig?.setPaint(hex, gloss);
 }
 
+// Cars stay loaded once built (and their shaders with them), so switching is instant
+function loadRig(def) {
+  if (!rigs.has(def.id)) {
+    const promise = createRig(def, studioEnv);
+    promise.catch(() => rigs.delete(def.id)); // allow a retry later
+    rigs.set(def.id, promise);
+  }
+  return rigs.get(def.id);
+}
+
+// While loading: every car stands in the garage until it has been drawn once behind the intro
+export async function parkCar(def) {
+  const { chassis, running } = await loadRig(def);
+  stand.add(chassis, running);
+}
+export function clearGarage() {
+  for (const o of [...stand.children]) if (![rig?.chassis, rig?.running, shadow].includes(o)) stand.remove(o);
+}
+
 // dir: which side the new car rolls in from (-1 / 0 / 1)
 export async function showCar(idx, dir = 0) {
   const id = ++request;
   const def = CAR_MODELS[idx];
   let next;
   try {
-    next = await createRig(def, studioEnv);
+    next = await loadRig(def);
   } catch (err) {
     console.warn(`تعذر تحميل موديل السيارة ${def.id}`, err);
   }
-  if (id !== request) { next?.dispose(); return; } // a newer choice won
-  rig?.dispose();
+  if (id !== request) return; // a newer choice won
+  if (rig) stand.remove(rig.chassis, rig.running);
   shadow?.removeFromParent();
   rig = next ?? null;
   power = 0; // the lights come up on every new car
@@ -141,6 +161,9 @@ export async function showCar(idx, dir = 0) {
   shadow = contactShadow(def.width ?? 1.8, def.length);
   stand.add(rig.chassis, rig.running, shadow);
 }
+
+// Turn the lights on again, for the moment the intro ends
+export function raiseLights() { power = 0; }
 
 export function updateGarage(dt) {
   time += dt;

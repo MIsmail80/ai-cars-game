@@ -1,6 +1,6 @@
 // Night Racer — Node.js server (no external dependencies)
 // - Static file server for the game
-// - Raw WebSocket (RFC 6455) endpoint at /ws for LAN multiplayer
+// - Raw WebSocket (RFC 6455) endpoint at /ws for online races (rooms.js)
 // Run:  tools\node-v22.12.0-win-x64\node.exe server.js
 const http = require('http');
 const crypto = require('crypto');
@@ -8,12 +8,15 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { openGame } = require('./launch.js');
+const rooms = require('./rooms.js');
 
 const portArg = process.argv.indexOf('--port');
 const PORT = portArg !== -1 ? Number(process.argv[portArg + 1])
   : (process.env.PORT ? Number(process.env.PORT) : 8000);
 const PLAY = process.argv.includes('--play'); // also open the game window (play.bat)
 const ROOT = __dirname;
+// The only files players can fetch: the project folder holds private ones too (.git, photos)
+const PUBLIC = /^\/(index\.html|style\.css|sound\.js|src\/\w+\.js|assets\/[\w/-]+\.(jpg|png|webp)|models\/\w+\.glb)$/;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -32,15 +35,13 @@ const MIME = {
 
 // ---------- Static file server ----------
 const server = http.createServer((req, res) => {
-  let urlPath = decodeURIComponent(req.url.split('?')[0]);
+  let urlPath = req.url.split('?')[0];
   if (urlPath === '/') urlPath = '/index.html';
-
-  const filePath = path.join(ROOT, urlPath);
-  // Prevent path traversal outside the project folder
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    return res.end('Forbidden');
+  if (!PUBLIC.test(urlPath)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('404 - Not Found');
   }
+  const filePath = path.join(ROOT, urlPath);
 
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
@@ -59,7 +60,9 @@ const server = http.createServer((req, res) => {
 
 // ---------- Minimal WebSocket (RFC 6455) ----------
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const clients = new Set(); // { socket, id, buffer }
+const clients = new Set(); // { socket, id, buffer, alive, budget, send() }
+const MAX_MESSAGE = 4096;  // bytes
+const MAX_RATE = 60;       // messages a second
 
 server.on('upgrade', (req, socket) => {
   if (req.url.split('?')[0] !== '/ws' ||
@@ -80,16 +83,18 @@ server.on('upgrade', (req, socket) => {
   );
   socket.setNoDelay(true);
 
-  const client = { socket, id: crypto.randomUUID(), buffer: Buffer.alloc(0) };
+  const client = { socket, id: crypto.randomUUID(), buffer: Buffer.alloc(0), alive: true, budget: MAX_RATE };
+  client.send = message => sendFrame(client, 0x1, Buffer.from(JSON.stringify(message)));
   clients.add(client);
   console.log(`[ws] player connected (${clients.size} online)`);
-  broadcast(JSON.stringify({ type: 'welcome', id: client.id }));
 
   socket.on('data', (chunk) => {
     client.buffer = Buffer.concat([client.buffer, chunk]);
     for (;;) {
       const frame = parseFrame(client);
       if (!frame) break;
+      client.alive = true;
+      if (--client.budget < 0) return destroyClient(client); // flooding
       if (frame.opcode === 0x8) { // close
         return destroyClient(client);
       }
@@ -98,8 +103,7 @@ server.on('upgrade', (req, socket) => {
         continue;
       }
       if (frame.opcode === 0x1 && frame.payload.length) {
-        // Relay player state to everyone else
-        broadcast(frame.payload.toString('utf8'), client);
+        rooms.receive(client, frame.payload.toString('utf8'));
       }
     }
   });
@@ -112,8 +116,21 @@ function destroyClient(client) {
   clients.delete(client);
   client.socket.destroy();
   console.log(`[ws] player disconnected (${clients.size} online)`);
-  broadcast(JSON.stringify({ type: 'leave', id: client.id }));
+  rooms.leave(client);
 }
+
+// Every second: refill the message budgets. Every 15: drop connections that went silent.
+let seconds = 0;
+setInterval(() => {
+  const check = ++seconds % 15 === 0;
+  for (const c of clients) {
+    c.budget = MAX_RATE;
+    if (!check) continue;
+    if (!c.alive) { destroyClient(c); continue; }
+    c.alive = false;
+    sendFrame(c, 0x9, Buffer.alloc(0)); // ping: browsers answer by themselves
+  }
+}, 1000).unref();
 
 function parseFrame(client) {
   const buf = client.buffer;
@@ -130,11 +147,10 @@ function parseFrame(client) {
     offset = 4;
   } else if (len === 127) {
     if (buf.length < 10) return null;
-    const big = buf.readBigUInt64BE(2);
-    if (big > 1048576n) { destroyClient(client); return null; } // 1MB cap
-    len = Number(big);
+    len = Number(buf.readBigUInt64BE(2));
     offset = 10;
   }
+  if (len > MAX_MESSAGE) { destroyClient(client); return null; }
   if (!masked) { destroyClient(client); return null; } // clients must mask
   if (buf.length < offset + 4 + len) return null;
 
@@ -161,15 +177,7 @@ function sendFrame(client, opcode, payload) {
     header[1] = 127;
     header.writeBigUInt64BE(BigInt(len), 2);
   }
-  client.socket.write(Buffer.concat([header, payload]));
-}
-
-function broadcast(message, except) {
-  const payload = Buffer.from(message, 'utf8');
-  for (const c of clients) {
-    if (c === except) continue;
-    try { sendFrame(c, 0x1, payload); } catch { destroyClient(c); }
-  }
+  if (client.socket.writable) client.socket.write(Buffer.concat([header, payload]));
 }
 
 // Is the port taken by this game's own server?

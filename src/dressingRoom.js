@@ -99,6 +99,7 @@ export function turnDriver(dx) { turn += dx * 0.011; spin = 0; }
 export function holdDriver(on) { held = on; }
 
 export function updateDressingRoom(dt) {
+  photoJobs.shift()?.();
   slide = damp(slide, 0, 6, dt);
   spin = damp(spin, 0, 4.5, dt);
   if (!held) { // back to the front, the short way round
@@ -130,7 +131,12 @@ const SHOTS = {
   body: { size: [180, 256], y: 0.9, dist: 5.8, turn: -0.3 },
 };
 const photos = new Map(); // → image URL
+let photoJobs = [];       // waiting for their frame
 let lastModel = null;     // kept until the next photo, for its shaders (see retire)
+
+// One job per frame, before the frame itself is drawn, so the photo never shows on screen.
+// A new list replaces whatever is left of the previous one.
+export function takePhotos(jobs) { photoJobs = jobs; }
 
 export function portrait(driver, outfit, shot) {
   const key = `${driver}/${outfit}/${shot}`;
@@ -155,7 +161,7 @@ export function portrait(driver, outfit, shot) {
   const copy = document.createElement('canvas');
   copy.width = w;
   copy.height = h;
-  copy.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
+  copy.getContext('2d', { willReadFrequently: true }).drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
   model.root.removeFromParent();

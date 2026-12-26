@@ -154,3 +154,8 @@ export const LEVEL_THEMES = [
   { sky: 0x05031f, horizon: 0x1f1a7a, ambient: 0x5a5ac0, neon: 0x8844ff },
   { sky: 0x16020c, horizon: 0x5c0f2c, ambient: 0x9a5068, neon: 0xff0044 },
 ];
+
+// ---------- Races ----------
+export const RACE_LENGTH = 5000; // about a minute at racing speed
+// Server of the online mode, e.g. 'wss://play.example.com/ws'; null = the one the page came from
+export const ONLINE_URL = null;

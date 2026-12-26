@@ -10,6 +10,7 @@ import { track } from './tracks.js';
 import { scene } from './scene.js';
 import { tint, box, merge } from './geo.js';
 import { enemies, makesWall } from './enemies.js';
+import { tail } from './world.js';
 
 export const obstacles = [];
 
@@ -33,7 +34,7 @@ function assets() {
   return shared;
 }
 
-function buildCone() {
+export function buildCone() {
   const a = assets();
   const group = new THREE.Group();
   // a row of two cones reads as a closed lane from far away
@@ -46,7 +47,7 @@ function buildCone() {
   return group;
 }
 
-function buildOilSlick() {
+export function buildOilSlick() {
   const a = assets();
   const group = new THREE.Group();
   const slick = new THREE.Mesh(a.slick, a.slickMat);
@@ -82,12 +83,12 @@ export function knockCone(o, speed) {
   o.userData.knock = { vx: side * (3 + Math.random() * 4), vy: 6 + Math.random() * 3, vz: -speed * 0.9, spin: side * 9 };
 }
 
-export function updateObstacles(move, dt) {
+export function updateObstacles(dt) {
+  const last = tail();
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
     const u = o.userData;
     const k = u.knock;
-    o.position.z += move;
     if (k) {
       k.vy -= 20 * dt;
       u.air = Math.max(0.2, u.air + k.vy * dt); // height above the road
@@ -106,7 +107,7 @@ export function updateObstacles(move, dt) {
     o.position.x = roadCenterX(o.position.z) + u.laneX;
     o.position.y = roadY(o.position.z) + u.air;
     if (!k) o.rotation.x = roadPitch(o.position.z);
-    if (o.position.z > DESPAWN_Z) {
+    if (o.position.z > DESPAWN_Z + last) {
       scene.remove(o);
       obstacles.splice(i, 1);
     }

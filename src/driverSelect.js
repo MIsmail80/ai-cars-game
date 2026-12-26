@@ -3,25 +3,28 @@
 // ============================================================
 
 import { state } from './state.js';
-import { CHARACTERS, driverIdx, getDriver, getOutfitIdx, setDriver, setOutfit } from './characters.js';
-import { showDriver, hideDriver, turnDriver, holdDriver, portrait } from './dressingRoom.js';
+import { CHARACTERS, driverIdx, driverOf, getDriver, getOutfitIdx, setDriver, setOutfit } from './characters.js';
+import { showDriver, hideDriver, turnDriver, holdDriver, portrait, takePhotos } from './dressingRoom.js';
 import { dragToTurn } from './drag.js';
+import { screenEl, onScreen } from './menu.js';
 import { t, onLangChange } from './i18n.js';
 
 const $ = id => document.getElementById(id);
-const screen = $('driverScreen'), menu = $('overlay'), list = $('outfits');
+const list = $('outfits');
 const isOpen = () => state.menu === 'driver';
 
 // ---------- Texts and pictures ----------
-// The driver's face and name on the menu, in the HUD and with the results
-function refreshNames() {
-  const name = t(`driver_${getDriver().id}`);
-  for (const el of document.querySelectorAll('[data-driver-face]')) el.alt = name;
-  for (const el of document.querySelectorAll('[data-driver-name]')) el.textContent = name;
+// The chosen driver's name on the main menu
+export function refreshNames() {
+  for (const el of document.querySelectorAll('[data-driver-name]')) el.textContent = t(`driver_${getDriver().id}`);
 }
-function refreshFaces() {
-  const url = portrait(driverIdx, getOutfitIdx(), 'face');
-  for (const el of document.querySelectorAll('[data-driver-face]')) el.src = url;
+// The players' faces in the HUD and with the results; data-driver-face: which player
+export function refreshFaces() {
+  for (const el of document.querySelectorAll('[data-driver-face]')) {
+    const { driver, outfit } = driverOf(Number(el.dataset.driverFace));
+    el.src = portrait(driver.index, outfit, 'face');
+    el.alt = t(`driver_${driver.id}`);
+  }
 }
 
 function refreshTexts() {
@@ -46,13 +49,7 @@ function buildOutfitCards() {
     return card;
   }));
   // one picture per frame, so the screen opens without a hitch
-  const images = [...list.querySelectorAll('img')];
-  const next = (i) => {
-    if (i === images.length || driver !== driverIdx || !isOpen()) return;
-    images[i].src = portrait(driver, i, 'body');
-    requestAnimationFrame(() => next(i + 1));
-  };
-  requestAnimationFrame(() => next(0));
+  takePhotos([...list.querySelectorAll('img')].map((img, i) => () => { img.src = portrait(driver, i, 'body'); }));
 }
 
 // ---------- Choices ----------
@@ -75,43 +72,28 @@ const cycleOutfit = (dir) => {
 };
 
 // ---------- Open / close ----------
-function open() {
-  state.menu = 'driver';
-  menu.classList.add('hidden');
-  screen.classList.remove('hidden');
+onScreen('driver', () => {
   showDriver(1);
   buildOutfitCards();
   refreshTexts();
-  $('driverDone').focus({ preventScroll: true, focusVisible: false });
-}
-
-function close() {
-  state.menu = 'car';
-  screen.classList.add('hidden');
-  menu.classList.remove('hidden');
+}, () => {
   hideDriver();
   refreshNames();
-  refreshFaces();
-}
+});
 
-$('driverBtn').addEventListener('click', open);
-$('driverBack').addEventListener('click', close);
-$('driverDone').addEventListener('click', close);
 $('prevDriver').addEventListener('click', () => cycleDriver(-1));
 $('nextDriver').addEventListener('click', () => cycleDriver(1));
 
 window.addEventListener('keydown', (e) => {
   if (!isOpen() || e.repeat) return;
-  if (e.code === 'Escape') close();
-  else if (e.code === 'ArrowLeft') cycleDriver(-1);
+  if (e.code === 'ArrowLeft') cycleDriver(-1);
   else if (e.code === 'ArrowRight') cycleDriver(1);
   else if (e.code === 'ArrowUp') cycleOutfit(-1);
   else if (e.code === 'ArrowDown') cycleOutfit(1);
 });
 
 // ---------- Drag to turn ----------
-dragToTurn(screen, turnDriver, holdDriver);
+dragToTurn(screenEl('driver'), turnDriver, holdDriver);
 
 onLangChange(() => { refreshNames(); if (isOpen()) refreshTexts(); });
 refreshNames();
-requestAnimationFrame(() => requestAnimationFrame(refreshFaces)); // the menu appears first

@@ -7,13 +7,14 @@ import { camera } from './scene.js';
 import { roadCenterX, roadTurn, roadY, bendPoint, roadUp } from './road.js';
 import { player } from './player.js';
 import { state } from './state.js';
+import { perSeat, seat } from './seats.js';
+import { viewRect } from './views.js';
 import { track } from './tracks.js';
 
 const { damp, lerp, clamp, smoothstep } = THREE.MathUtils;
 
-let chase = 0;          // 0 = menu orbit, 1 = behind the car
-let orbitAngle = 0.75;
-let laneFollow = 0, fov = 60, roll = 0, pull = 0;
+// chase: 0 = orbit around the car, 1 = behind it
+const views = perSeat(() => ({ chase: 0, orbitAngle: 0.75, laneFollow: 0, fov: 60, roll: 0, pull: 0 }));
 const orbitPos = new THREE.Vector3(), orbitLook = new THREE.Vector3();
 const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 const look = new THREE.Vector3(), up = new THREE.Vector3(), level = new THREE.Vector3();
@@ -32,25 +33,26 @@ function followRoad(v, share) {
 }
 
 export function updateCamera(dt) {
-  const w = window.innerWidth, h = window.innerHeight;
+  const view = views();
+  const { w, h } = viewRect(seat);
   const aspect = w / h;
   const portrait = clamp((1.25 - aspect) / 0.75, 0, 1);
   const speed = state.speed * state.nitroMul;
   const boost = (state.nitroMul - 1) / (state.nitroBoost - 1);
 
   // ---------- Orbit around the car (menu / game over) ----------
-  orbitAngle += dt * 0.22;
+  view.orbitAngle += dt * 0.22;
   const r = 6.4 + portrait * 4.6;
   orbitPos.set(
-    player.position.x + Math.sin(orbitAngle) * r,
-    player.position.y + 2.1 + Math.sin(orbitAngle * 0.7) * 0.5,
-    Math.cos(orbitAngle) * r
+    player.position.x + Math.sin(view.orbitAngle) * r,
+    player.position.y + 2.1 + Math.sin(view.orbitAngle * 0.7) * 0.5,
+    Math.cos(view.orbitAngle) * r
   );
   orbitLook.set(player.position.x, player.position.y + 0.7, 0);
 
   // ---------- Chase cam: rigid to the road, soft across lanes ----------
-  laneFollow = damp(laneFollow, state.laneX, 7, dt);
-  pull = damp(pull, boost * 1.6 + clamp(state.longAccel * 0.015, -0.9, 0.5), 4, dt);
+  const laneFollow = view.laneFollow = damp(view.laneFollow, state.laneX, 7, dt);
+  view.pull = damp(view.pull, boost * 1.6 + clamp(state.longAccel * 0.015, -0.9, 0.5), 4, dt);
   const center = roadCenterX(0);
   const ahead = roadCenterX(-26);
   const height = smoothY(0), heightAhead = smoothY(-20);
@@ -60,7 +62,7 @@ export function updateCamera(dt) {
   chasePos.set(
     center + laneFollow * 0.62 - (ahead - center) * 0.12,
     height + rise + 3.9 + portrait * 1.9,
-    8.6 + portrait * 3.4 + pull
+    8.6 + portrait * 3.4 + view.pull
   );
   chaseLook.set(lerp(center, ahead, 0.75) + laneFollow * 0.42, height + dip + 1.1, -20);
 
@@ -73,8 +75,8 @@ export function updateCamera(dt) {
 
   // ---------- Blend ----------
   const target = state.running ? 1 : 0;
-  chase = clamp(chase + (target * 2 - 1) * dt / 1.4, 0, 1);
-  const k = smoothstep(chase, 0, 1);
+  view.chase = clamp(view.chase + (target * 2 - 1) * dt / 1.4, 0, 1);
+  const k = smoothstep(view.chase, 0, 1);
 
   camera.position.lerpVectors(orbitPos, chasePos, k);
   camera.position.addScaledVector(up.copy(camera.up), Math.sin(k * Math.PI) * 2); // arc over the car, not through it
@@ -98,13 +100,13 @@ export function updateCamera(dt) {
 
   // lean into curves and lane changes
   const lean = roadTurn(-14, 6) * 0.5 - state.lateralVel * 0.0022;
-  roll = damp(roll, lean, 5, dt);
-  camera.rotateZ(roll * k);
+  view.roll = damp(view.roll, lean, 5, dt);
+  camera.rotateZ(view.roll * k);
 
   // FOV widens with speed and punches out on nitro
   const chaseFov = 58 + clamp((speed - 30) / 70, 0, 1) * 13 + boost * 8 + portrait * 14;
-  fov = damp(fov, lerp(48, chaseFov, k), 5, dt);
-  camera.fov = fov;
+  view.fov = damp(view.fov, lerp(48, chaseFov, k), 5, dt);
+  camera.fov = view.fov;
   camera.aspect = aspect;
 
   // on the menu, frame the car beside (or above) the panel

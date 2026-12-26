@@ -1,12 +1,14 @@
 // ============================================================
-//  Effects — fixed-size particle pools, nitro flames, speed lines
+//  Effects — fixed-size particle pools, nitro flames, speed lines (a set per player)
 // ============================================================
 
 import * as THREE from 'three';
 import { scene } from './scene.js';
-import { player, body, carModelIdx } from './player.js';
+import { cars, player } from './player.js';
 import { state } from './state.js';
-import { CAR_MODELS, HEALTH_MAX } from './config.js';
+import { seat, perSeat, seatState } from './seats.js';
+import { game, viewRect } from './views.js';
+import { HEALTH_MAX } from './config.js';
 import { roadState, layOnTrack } from './road.js';
 import { track } from './tracks.js';
 
@@ -90,11 +92,17 @@ class Particles {
   clear() { for (const p of this.p) p.life = 0; }
 }
 
-const glow = new Particles(420, THREE.AdditiveBlending);
-const smoke = new Particles(160, THREE.NormalBlending);
+// Each player's particles live in the frame of their own car
+const sets = perSeat((i) => ({
+  glow: new Particles(420, THREE.AdditiveBlending),
+  smoke: new Particles(160, THREE.NormalBlending),
+  flames: makeFlames(cars(i).body),
+  emitAcc: 0,
+}));
 
 const _c = new THREE.Color();
-function burst(pool, n, x, y, z, hex, boost, opts) {
+function burst(kind, n, x, y, z, hex, boost, opts) {
+  const pool = sets()[kind];
   _c.set(hex).multiplyScalar(boost);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -111,18 +119,18 @@ function burst(pool, n, x, y, z, hex, boost, opts) {
 
 // ---------- One-shot effects ----------
 export function crashBurst(x, y, z) {
-  burst(glow, 110, x, y, z, 0xffb347, 3, { speed: [3, 16], up: [2, 11], size: [0.08, 0.24], life: [0.4, 1.1], gravity: 18, forward: -state.speed * 0.8 });
-  burst(glow, 14, x, y, z, 0xff5a1e, 2, { speed: [1, 5], up: [1, 4], size: [0.8, 1.8], life: [0.2, 0.4], grow: 4, forward: -state.speed, alpha: 0.6 });
-  burst(smoke, 22, x, y, z, 0x6a6a78, 1, { speed: [2, 9], up: [1, 6], size: [0.6, 1.4], life: [0.5, 1.2], grow: 2.2, drag: 1.5, forward: -state.speed, alpha: 0.16 });
+  burst('glow', 110, x, y, z, 0xffb347, 3, { speed: [3, 16], up: [2, 11], size: [0.08, 0.24], life: [0.4, 1.1], gravity: 18, forward: -state.speed * 0.8 });
+  burst('glow', 14, x, y, z, 0xff5a1e, 2, { speed: [1, 5], up: [1, 4], size: [0.8, 1.8], life: [0.2, 0.4], grow: 4, forward: -state.speed, alpha: 0.6 });
+  burst('smoke', 22, x, y, z, 0x6a6a78, 1, { speed: [2, 9], up: [1, 6], size: [0.6, 1.4], life: [0.5, 1.2], grow: 2.2, drag: 1.5, forward: -state.speed, alpha: 0.16 });
 }
 
 // Sparks where two cars touch
 export function scrapeBurst(x, y, z) {
-  burst(glow, 46, x, y, z, 0xffc46b, 3, { speed: [2, 10], up: [1, 6], size: [0.05, 0.16], life: [0.25, 0.7], gravity: 16, forward: -state.speed * 0.5 });
+  burst('glow', 46, x, y, z, 0xffc46b, 3, { speed: [2, 10], up: [1, 6], size: [0.05, 0.16], life: [0.25, 0.7], gravity: 16, forward: -state.speed * 0.5 });
 }
 
 export function collectBurst(x, y, z, hex) {
-  burst(glow, 18, x, y, z, hex, 1.3, { speed: [4, 9], up: [1, 8], size: [0.07, 0.2], life: [0.3, 0.65], gravity: 8, forward: -state.speed * 0.8 });
+  burst('glow', 18, x, y, z, hex, 1.3, { speed: [4, 9], up: [1, 8], size: [0.07, 0.2], life: [0.3, 0.65], gravity: 8, forward: -state.speed * 0.8 });
 }
 
 // ---------- Nitro flames ----------
@@ -133,8 +141,8 @@ const flameMat = new THREE.MeshBasicMaterial({
 const coreMat = flameMat.clone();
 coreMat.color.set(0xffffff).multiplyScalar(2.4);
 const EXHAUST = { x: 0.42, y: 0.34, z: 2.2, scale: 1 };
-const exhaust = () => CAR_MODELS[carModelIdx].exhaust ?? EXHAUST;
-const flames = [-1, 1].map((side) => {
+export const exhaustOf = car => car.def.exhaust ?? EXHAUST;
+export const makeFlames = body => [-1, 1].map((side) => {
   const g = new THREE.Group();
   const geo = new THREE.ConeGeometry(0.17, 1.7, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.85);
   const core = new THREE.Mesh(geo, coreMat);
@@ -145,6 +153,15 @@ const flames = [-1, 1].map((side) => {
   body.add(g);
   return g;
 });
+
+export function setFlames(flames, car, boost) {
+  const { x, y, z, scale } = exhaustOf(car);
+  for (const f of flames) {
+    f.position.set(x * f.userData.side, y, z);
+    f.visible = boost > 0.04;
+    f.scale.set(0.8 + boost * 0.5, 0.8 + boost * 0.5, boost * rand(0.75, 1.25) + 0.01).multiplyScalar(scale);
+  }
+}
 
 // ---------- Speed lines ----------
 const LINES = 90;
@@ -162,7 +179,9 @@ const streaks = Array.from({ length: LINES }, () => {
   return { x: Math.cos(a) * r, y: 0.8 + Math.abs(Math.sin(a)) * r * 0.75, z: rand(-140, 10), len: rand(3, 8) };
 });
 
-function updateSpeedLines(speed, move) {
+export function updateSpeedLines(dt) {
+  const driving = state.running && state.countdown <= 0 && !state.crashing;
+  const speed = driving ? state.speed * state.nitroMul : 0, move = speed * dt;
   lineMat.opacity = smoothstep(speed, 68, 125) * 0.5;
   lines.visible = lineMat.opacity > 0.01;
   if (track.path && track.path.piece(roadState.distance).type !== 'straight') lines.visible = false; // straight lines only fit a straight road
@@ -174,16 +193,17 @@ function updateSpeedLines(speed, move) {
     linePos.set([x, s.y, s.z, x, s.y, s.z - s.len * (0.6 + speed / 90)], i * 6);
   });
   lineGeo.attributes.position.needsUpdate = true;
+  lines.position.y = player.position.y;
+  layOnTrack(lines);
 }
 
 // ---------- Continuous effects ----------
 const STEP = 1 / 60; // emission rate is independent of the frame rate
-let emitAcc = 0;
 
-function emitContinuous(speed) {
+function emitContinuous(speed, { glow, smoke }) {
   const px = player.position.x;
   if (state.nitroActive) {
-    const { x: ex, y, z, scale } = exhaust();
+    const { x: ex, y, z, scale } = exhaustOf(cars());
     for (const x of [-ex, ex]) {
       glow.emit({
         x: px + x + rand(-0.08, 0.08), y: y + 0.02, z: z + 0.8 * scale, vx: rand(-0.6, 0.6), vy: rand(0, 0.8), vz: 6 - speed * 0.75,
@@ -210,34 +230,37 @@ function emitContinuous(speed) {
   }
 }
 
-export function updateEffects(dt, move, height) {
-  glow.height.value = smoke.height.value = height;
+export function updateEffects(dt, move) {
+  const set = sets();
   const speed = state.speed * state.nitroMul;
-  const boost = clamp((state.nitroMul - 1) / (state.nitroBoost - 1), 0, 1);
   const driving = state.running && state.countdown <= 0;
+  setFlames(set.flames, cars(), driving ? clamp((state.nitroMul - 1) / (state.nitroBoost - 1), 0, 1) : 0);
 
-  const { x, y, z, scale } = exhaust();
-  for (const f of flames) {
-    f.position.set(x * f.userData.side, y, z);
-    f.visible = boost > 0.04 && driving;
-    f.scale.set(0.8 + boost * 0.5, 0.8 + boost * 0.5, boost * rand(0.75, 1.25) + 0.01).multiplyScalar(scale);
+  set.emitAcc += dt;
+  while (set.emitAcc > STEP) {
+    set.emitAcc -= STEP;
+    if (driving) emitContinuous(speed, set);
   }
+  set.glow.update(dt, move);
+  set.smoke.update(dt, move);
+}
 
-  emitAcc += dt;
-  while (emitAcc > STEP) {
-    emitAcc -= STEP;
-    if (driving) emitContinuous(speed);
+// Put every player's particles where their car is in the view being drawn
+export function placeEffects(height) {
+  for (let i = 0; i < game.seats; i++) {
+    const { glow, smoke } = sets(i);
+    for (const { points, height: h } of [glow, smoke]) {
+      h.value = height * viewRect(seat).h / window.innerHeight;
+      // heights are relative to the road under the car
+      points.position.set(0, cars(i).group.position.y, state.distance - seatState(i).distance);
+      layOnTrack(points);
+    }
   }
-
-  // particle and streak heights are relative to the road under the player
-  glow.points.position.y = smoke.points.position.y = lines.position.y = player.position.y;
-  glow.update(dt, move);
-  smoke.update(dt, move);
-  updateSpeedLines(driving && !state.crashing ? speed : 0, move);
-  for (const o of [glow.points, smoke.points, lines]) layOnTrack(o);
 }
 
 export function clearEffects() {
-  glow.clear();
-  smoke.clear();
+  for (let i = 0; i < game.seats; i++) {
+    sets(i).glow.clear();
+    sets(i).smoke.clear();
+  }
 }

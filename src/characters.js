@@ -77,25 +77,40 @@ export const CHARACTERS = [
   },
 ];
 
-// ---------- Selection ----------
-const DRIVER_KEY = 'nightRacerDriver';
-const outfitKey = id => `nightRacerOutfit_${id}`;
-const find = (list, id) => Math.max(0, list.findIndex(x => x.id === id));
+// ---------- Selection: each player on this device has a driver, and an outfit for every driver ----------
+const suffix = who => (who ? '_p2' : '');
+const driverKey = who => `nightRacerDriver${suffix(who)}`;
+const outfitKey = (id, who) => `nightRacerOutfit_${id}${suffix(who)}`;
+const find = (list, id, fallback = 0) => { const i = list.findIndex(x => x.id === id); return i < 0 ? fallback : i; };
 
-export let driverIdx = find(CHARACTERS, localStorage.getItem(DRIVER_KEY));
-const outfitIdx = CHARACTERS.map(c => find(c.outfits, localStorage.getItem(outfitKey(c.id))));
+const chosen = [0, 1].map(who => ({
+  driver: find(CHARACTERS, localStorage.getItem(driverKey(who)), who), // the second player starts as Maryam
+  outfits: CHARACTERS.map(c => find(c.outfits, localStorage.getItem(outfitKey(c.id, who)))),
+}));
+
+let editing = 0; // the player whose driver the menu is changing
+export let driverIdx = chosen[0].driver;
+export function editDriver(who) {
+  editing = who;
+  driverIdx = chosen[who].driver;
+}
+
+export function driverOf(who) {
+  const { driver, outfits } = chosen[who];
+  return { driver: { id: CHARACTERS[driver].id, index: driver }, outfit: outfits[driver] };
+}
 
 export const getDriver = () => CHARACTERS[driverIdx];
-export const getOutfitIdx = (driver = driverIdx) => outfitIdx[driver];
-export const getOutfit = (driver = driverIdx) => CHARACTERS[driver].outfits[outfitIdx[driver]];
+export const getOutfitIdx = (driver = driverIdx) => chosen[editing].outfits[driver];
+export const getOutfit = (driver = driverIdx) => CHARACTERS[driver].outfits[getOutfitIdx(driver)];
 
 export function setDriver(idx) {
-  driverIdx = idx;
-  localStorage.setItem(DRIVER_KEY, CHARACTERS[idx].id);
+  driverIdx = chosen[editing].driver = idx;
+  localStorage.setItem(driverKey(editing), CHARACTERS[idx].id);
 }
 
 // Each driver remembers their own outfit
 export function setOutfit(idx) {
-  outfitIdx[driverIdx] = idx;
-  localStorage.setItem(outfitKey(getDriver().id), getOutfit().id);
+  chosen[editing].outfits[driverIdx] = idx;
+  localStorage.setItem(outfitKey(getDriver().id, editing), getOutfit().id);
 }

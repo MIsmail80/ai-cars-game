@@ -6,8 +6,10 @@ import * as THREE from 'three';
 import { LANES, SPAWN_Z, COLLECTIBLE_TYPES, HEALTH_MAX, REPAIR_CHANCE } from './config.js';
 import { roadCenterX, roadY } from './road.js';
 import { scene } from './scene.js';
-import { state } from './state.js';
 import { obstacles } from './obstacles.js';
+import { game } from './views.js';
+import { seatState } from './seats.js';
+import { tail } from './world.js';
 
 export const collectibles = [];
 
@@ -36,7 +38,7 @@ const boltMat = new THREE.MeshStandardMaterial({ color: 0xffe84a, emissive: 0xff
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffb700, emissive: 0xff9500, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.25 });
 const rimMat = new THREE.MeshStandardMaterial({ color: 0xffd95e, emissive: 0xffc22e, emissiveIntensity: 1.5 });
 
-function buildCollectible(type) {
+export function buildCollectible(type) {
   const group = new THREE.Group();
   if (type === 'lightning') group.add(new THREE.Mesh(boltGeo, boltMat));
   else if (type === 'repair') group.add(new THREE.Mesh(plusGeo, plusMat), new THREE.Mesh(plusRing, plusMat));
@@ -46,7 +48,8 @@ function buildCollectible(type) {
 
 // Repairs only show up for a damaged car, more often the worse it is
 function pickType() {
-  const missing = 1 - state.health / HEALTH_MAX;
+  const health = Math.min(...Array.from({ length: game.seats }, (_, i) => seatState(i).health));
+  const missing = 1 - health / HEALTH_MAX;
   if (missing > 0 && Math.random() < THREE.MathUtils.lerp(...REPAIR_CHANCE, missing)) return 'repair';
   return COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
 }
@@ -75,16 +78,16 @@ export function removeCollectible(i) {
   collectibles.splice(i, 1);
 }
 
-export function updateCollectibles(move, dt) {
+export function updateCollectibles(dt) {
+  const last = tail();
   for (let i = collectibles.length - 1; i >= 0; i--) {
     const c = collectibles[i];
     const u = c.userData;
     u.phase += dt;
-    c.position.z += move;
     c.position.x = roadCenterX(c.position.z) + u.laneX;
     c.position.y = roadY(c.position.z) + 1.2 + Math.sin(u.phase * 3) * 0.15;
     c.rotation.y = u.phase * 2.6;
-    if (c.position.z > 5) removeCollectible(i);
+    if (c.position.z > 5 + last) removeCollectible(i);
   }
 }
 

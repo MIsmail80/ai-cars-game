@@ -68,10 +68,11 @@ export function roadUp(z, out) {
   return out.setFromMatrixColumn(track.path.frame(roadState.distance - z, _frame), 1);
 }
 
-export function resetRoad() {
+// phase: the shape of the bends; players of one race share it
+export function resetRoad(phase = Math.random() * 100) {
   roadState.distance = 0;
-  roadState.curvePhase = Math.random() * 100;
-  updateRoad(0);
+  roadState.curvePhase = phase;
+  updateRoad();
 }
 
 // ---------- Textures ----------
@@ -81,7 +82,7 @@ const PX = 512 / ROAD_WIDTH;
 function makeCanvasTexture(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
+  draw(c.getContext('2d', { willReadFrequently: true }), w, h); // drawn by the processor: thousands of tiny dots are slow on the graphics card
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -181,9 +182,8 @@ for (const s of [-1, 1]) {
   roadGroup.add(makeRibbon([s * (half + 0.24), 0.8], [s * (half + 0.24), 0.92], trimMat));
 }
 
-// ---------- Per-frame world scroll ----------
-export function updateRoad(move) {
-  roadState.distance += move;
+// ---------- Per-frame: the ribbons at the current distance ----------
+export function updateRoad() {
   if (!roadGroup.visible) return;
   roadMap.offset.y = roadGlowMap.offset.y = -(roadState.distance / TEX_LEN) % 1;
 
@@ -198,4 +198,4 @@ export function updateRoad(move) {
   for (const r of ribbons) r.attr.needsUpdate = true;
 }
 
-updateRoad(0);
+updateRoad();

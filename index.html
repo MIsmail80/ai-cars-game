@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -16,34 +16,45 @@
   </script>
 </head>
 <body>
+  <!-- ========== Intro: CSS only, on screen while the game loads ========== -->
+  <div id="intro">
+    <i class="streak"></i><i class="streak"></i><i class="streak"></i><i class="streak"></i>
+    <div class="logo" dir="ltr"><b>NIGHT</b><span>RACER</span></div>
+    <div class="load" role="progressbar" dir="ltr"><i></i><b>Loading 0%</b></div>
+  </div>
+
   <canvas id="game"></canvas>
   <div id="vignette"></div>
 
   <!-- ========== HUD ========== -->
-  <div id="hud" class="hidden">
+  <!-- the second player gets a copy of it (hud.js) -->
+  <div class="hud hidden">
+    <div class="flash"></div>
     <div class="hud-top">
-      <div id="score">0</div>
+      <div class="score">0</div>
       <div class="hud-meta">
-        <span><span data-i18n="level">المستوى</span> <b id="level">1</b></span>
+        <span class="run-only"><span data-i18n="level">Level</span> <b class="hud-level">1</b></span>
+        <span class="dot run-only"></span>
+        <span><b class="timer">00:00</b></span>
         <span class="dot"></span>
-        <span><b id="timer">00:00</b></span>
-        <span class="dot"></span>
-        <span><span data-i18n="best">الأفضل</span> <b data-best>0</b></span>
+        <span class="run-only"><span data-i18n="best">Best</span> <b data-best>0</b></span>
+        <span class="race-only"><b class="left"></b></span>
       </div>
-      <div id="combo" dir="ltr">
-        <span id="comboMul">×2</span>
-        <div class="combo-track"><div id="comboBar"></div></div>
+      <div class="progress race-only" dir="ltr"></div>
+      <div class="combo" dir="ltr">
+        <span class="combo-mul">×2</span>
+        <div class="combo-track"><div class="combo-bar"></div></div>
       </div>
     </div>
 
-    <img id="hudFace" data-driver-face alt="" />
-    <div id="health" role="img" data-i18n-title="health" dir="ltr">
+    <img class="hud-face" data-driver-face="0" alt="" />
+    <div class="health" role="img" data-i18n-title="health" dir="ltr">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.6 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.5 1.8c0 3.6-2.5 7.2-9.5 12.1z" /></svg>
-      <div class="health-track"><div id="healthBar"></div></div>
-      <b id="healthValue">100</b>
+      <div class="health-track"><div class="health-bar"></div></div>
+      <b class="health-value">100</b>
     </div>
 
-    <div id="gauge">
+    <div class="gauge">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs>
           <linearGradient id="speedGrad" x1="0" y1="1" x2="1" y2="0">
@@ -52,19 +63,19 @@
           </linearGradient>
         </defs>
         <path class="track" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" />
-        <path id="speedArc" pathLength="100" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" />
+        <path class="speed-arc" pathLength="100" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" />
         <path class="track thin" d="M 53.3 146.7 A 66 66 0 1 1 146.7 146.7" />
-        <path id="nitroArc" pathLength="100" d="M 53.3 146.7 A 66 66 0 1 1 146.7 146.7" />
+        <path class="nitro-arc" pathLength="100" d="M 53.3 146.7 A 66 66 0 1 1 146.7 146.7" />
       </svg>
       <div class="gauge-text">
-        <span id="speed">0</span>
-        <span class="unit" data-i18n="unit">كم/س</span>
-        <span class="nitro-label" data-i18n="nitro">نيترو</span>
+        <span class="speed">0</span>
+        <span class="unit" data-i18n="unit">km/h</span>
+        <span class="nitro-label" data-i18n="nitro">Nitro</span>
       </div>
     </div>
+    <div class="popups"></div>
+    <div class="banner"></div>
   </div>
-  <div id="popups"></div>
-  <div id="banner"></div>
 
   <div id="fade"></div>
 
@@ -76,12 +87,43 @@
   </button>
   <button id="nitroBtn" class="hidden" data-i18n-title="nitro">🔥</button>
 
-  <!-- ========== Main menu: car select ========== -->
-  <div id="overlay">
+  <!-- ========== Game modes ========== -->
+  <section class="screen hidden" data-screen="modes">
     <div class="logo" dir="ltr"><b>NIGHT</b><span>RACER</span></div>
-    <h1 class="garage-title" data-i18n="chooseCar">اختر السيارة والتراك</h1>
+    <h1 data-i18n="chooseMode">Choose how to play</h1>
+    <div class="modes">
+      <button class="mode-card" data-play="solo">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="17" r="8" /><path d="M9 42c1-10 7-14 15-14s14 4 15 14z" /></svg>
+        <b data-i18n="mode_solo">Single Player</b>
+        <span data-i18n="modeInfo_solo">One endless run. Beat your best score</span>
+      </button>
+      <button class="mode-card" data-play="local">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="18" r="7" /><path d="M3 41c1-9 6-12 13-12s12 3 13 12z" /><path d="M29 11.5a7 7 0 1 1 1 13M33 29c7 0 11 4 12 12h-9" /></svg>
+        <b data-i18n="mode_local">2 Players</b>
+        <span data-i18n="modeInfo_local">Same device, split screen. First to the finish line wins</span>
+      </button>
+      <button class="mode-card" data-play="online">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" /><path d="M7 24h34M24 7c-11 10-11 24 0 34M24 7c11 10 11 24 0 34" /></svg>
+        <b data-i18n="mode_online">Online</b>
+        <span data-i18n="modeInfo_online">Race up to 3 friends from anywhere with a room code</span>
+      </button>
+    </div>
+  </section>
 
-    <div class="garage-controls">
+  <!-- ========== Main menu ========== -->
+  <section class="screen hidden" data-screen="home" data-back="modes">
+    <div class="home-head">
+      <button class="icon-btn cut" data-open="modes" data-i18n-title="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
+      </button>
+      <div class="logo" dir="ltr"><b>NIGHT</b><span>RACER</span></div>
+      <span id="modeName" class="tag"></span>
+    </div>
+    <div class="controls">
+      <div id="players" class="row hidden">
+        <button class="chip" data-player="0"><b data-i18n="player1">Player 1</b><small></small></button>
+        <button class="chip" data-player="1"><b data-i18n="player2">Player 2</b><small></small></button>
+      </div>
       <div class="car-select" dir="ltr">
         <button id="prevCar" class="icon-btn cut" data-i18n-title="prevCar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
@@ -113,74 +155,37 @@
         <button id="glossToggle" class="chip"></button>
       </div>
 
-      <div class="track-select" dir="ltr">
-        <button id="prevTrack" class="icon-btn cut" data-i18n-title="prevTrack">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+      <button id="startBtn" class="primary"><span></span></button>
+      <nav>
+        <button class="nav-btn" data-open="driver">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17v-4a8 8 0 0 1 16 0v1h-8.5l-1.5 3z" /><path d="M4 17h6M12 14l1.5 4H20v-4" /></svg>
+          <b data-i18n="drivers">Drivers</b>
+          <span data-driver-name></span>
         </button>
-        <div id="trackCard" aria-live="polite">
-          <img id="trackThumb" alt="" />
-          <span id="trackLabel" data-i18n="chooseTrack">التراك</span>
-          <b id="trackName"></b>
-          <span id="trackCount"></span>
-        </div>
-        <button id="nextTrack" class="icon-btn cut" data-i18n-title="nextTrack">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+        <button class="nav-btn" data-open="tracks">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4.5h13l-3 4 3 4H6" /></svg>
+          <b data-i18n="tracks">Tracks</b>
+          <span id="homeTrack"></span>
         </button>
-      </div>
+        <button class="nav-btn" data-open="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9" /><circle cx="16" cy="8" r="2.6" /><circle cx="8" cy="16" r="2.6" /></svg>
+          <b data-i18n="settings">Settings</b>
+        </button>
+      </nav>
+      <p id="homeBest" class="note"><span data-i18n="bestScore">Best score</span> <b data-best>0</b> &nbsp;·&nbsp; <span data-i18n="longestRun">Longest run</span> <b data-best-time>--:--</b></p>
+      <p id="carCredit" class="note"></p>
+    </div>
+  </section>
 
-      <button id="driverBtn" data-i18n-title="chooseDriver">
-        <img data-driver-face alt="" />
-        <span><small data-i18n="driver">المتسابق</small><b data-driver-name></b></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
+  <!-- ========== Drivers ========== -->
+  <section class="screen hidden" data-screen="driver" data-back="home">
+    <div class="screen-head">
+      <button class="icon-btn cut" data-open="home" data-i18n-title="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
       </button>
-
-      <button id="startBtn" class="primary"><span data-i18n="start">ابدأ السباق</span></button>
-      <p class="garage-best"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> &nbsp;·&nbsp; <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
+      <h1 data-i18n="drivers">Drivers</h1>
     </div>
-    <p id="carCredit" class="credits"></p>
-
-    <button id="settingsBtn" class="icon-btn cut" data-i18n-title="settings" aria-expanded="false" aria-controls="settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9" /><circle cx="16" cy="8" r="2.6" /><circle cx="8" cy="16" r="2.6" /></svg>
-    </button>
-    <div id="settings" class="panel hidden">
-      <p class="group-title" data-i18n="language">اللغة</p>
-      <div id="langPicker" class="row"></div>
-      <div class="group">
-        <p class="group-title" data-i18n="timeOfDay">وقت الجولة</p>
-        <div class="row">
-          <button class="chip" data-mode="night" data-i18n="night">ليل</button>
-          <button class="chip" data-mode="day" data-i18n="day">نهار</button>
-          <button class="chip" data-mode="cycle" data-i18n="cycle">دورة</button>
-        </div>
-      </div>
-      <div class="group">
-        <p class="group-title" data-i18n="graphics">الرسوم</p>
-        <div class="row"><button id="qualityToggle" class="chip"></button></div>
-        <p class="gpu"><span data-i18n="gpu">كارت الشاشة</span>: <b id="gpuName" dir="ltr"></b></p>
-        <p id="gpuHint" class="gpu hidden" data-i18n-html="gpuHint"></p>
-      </div>
-      <div class="group help">
-        <p class="group-title" data-i18n="howToPlay">طريقة اللعب</p>
-        <ul>
-          <li data-i18n-html="helpSteer"></li>
-          <li data-i18n-html="helpSpeed"></li>
-          <li data-i18n-html="helpKeys"></li>
-          <li data-i18n-html="helpTouch"></li>
-          <li data-i18n-html="helpCombo"></li>
-          <li data-i18n-html="helpHealth"></li>
-          <li data-i18n-html="helpRepair"></li>
-        </ul>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========== Driver select ========== -->
-  <div id="driverScreen" class="hidden">
-    <button id="driverBack" class="icon-btn cut" data-i18n-title="back">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
-    </button>
-    <div class="driver-controls">
-      <h1 class="garage-title" data-i18n="chooseDriver">اختر المتسابق</h1>
+    <div class="controls">
       <div class="car-select" dir="ltr">
         <button id="prevDriver" class="icon-btn cut" data-i18n-title="prevDriver">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
@@ -193,45 +198,147 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>
         </button>
       </div>
-      <p class="group-title" data-i18n="outfit">اللبس</p>
+      <p class="group-title" data-i18n="outfit">Outfit</p>
       <div id="outfits"></div>
-      <button id="driverDone" class="primary"><span data-i18n="done">تم</span></button>
-      <p class="garage-best" data-i18n="dragToTurn">اسحب الشخصية عشان تلفها</p>
+      <button class="primary" data-open="home"><span data-i18n="done">Done</span></button>
+      <p class="note" data-i18n="dragToTurn">Drag the driver to turn them</p>
     </div>
-  </div>
+  </section>
+
+  <!-- ========== Tracks ========== -->
+  <section class="screen hidden" data-screen="tracks" data-back="home">
+    <div class="screen-head">
+      <button class="icon-btn cut" data-open="home" data-i18n-title="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
+      </button>
+      <h1 data-i18n="tracks">Tracks</h1>
+    </div>
+    <div class="controls">
+      <div id="trackList"></div>
+      <button class="primary" data-open="home"><span data-i18n="done">Done</span></button>
+    </div>
+  </section>
+
+  <!-- ========== Online: enter a room, then wait in it ========== -->
+  <section class="screen hidden" data-screen="online" data-back="home">
+    <div class="screen-head">
+      <button class="icon-btn cut" data-open="home" data-i18n-title="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
+      </button>
+      <h1 data-i18n="mode_online">Online</h1>
+    </div>
+    <div class="controls">
+      <div id="netEnter">
+        <form>
+          <label class="group-title" for="playerName" data-i18n="yourName">Your name</label>
+          <input id="playerName" class="field" maxlength="14" autocomplete="off" spellcheck="false" />
+          <button id="createRoom" type="button" class="primary"><span data-i18n="createRoom">Create a room</span></button>
+        </form>
+        <form class="group">
+          <label class="group-title" for="roomCode" data-i18n="haveCode">Got a code from a friend?</label>
+          <div class="row">
+            <input id="roomCode" class="field code" dir="ltr" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button id="joinRoom" type="button" class="chip" data-i18n="join">Join</button>
+          </div>
+        </form>
+      </div>
+      <div id="netRoom" class="hidden">
+        <p class="group-title" data-i18n="roomCodeIs">Room code: give it to your friends</p>
+        <div class="row">
+          <div id="roomTitle" class="field code" dir="ltr"></div>
+          <button id="shareRoom" type="button" class="chip" data-i18n="copyLink">Copy link</button>
+        </div>
+        <p class="group-title group"><span data-i18n="track">Track</span>: <b id="roomTrack"></b></p>
+        <ol id="roomPlayers" class="people"></ol>
+        <button id="startRace" class="primary"><span data-i18n="startRace">Start race</span></button>
+      </div>
+      <p id="netMessage" class="note" role="status"></p>
+    </div>
+  </section>
+
+  <!-- ========== Settings ========== -->
+  <section class="screen hidden" data-screen="settings" data-back="home">
+    <div class="screen-head">
+      <button class="icon-btn cut" data-open="home" data-i18n-title="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" /></svg>
+      </button>
+      <h1 data-i18n="settings">Settings</h1>
+    </div>
+    <div class="controls">
+      <div id="settings">
+        <p class="group-title" data-i18n="language">Language</p>
+        <div id="langPicker" class="row"></div>
+        <div class="group">
+          <p class="group-title" data-i18n="timeOfDay">Time of day</p>
+          <div class="row">
+            <button class="chip" data-mode="night" data-i18n="night">Night</button>
+            <button class="chip" data-mode="day" data-i18n="day">Day</button>
+            <button class="chip" data-mode="cycle" data-i18n="cycle">Cycle</button>
+          </div>
+        </div>
+        <div class="group">
+          <p class="group-title" data-i18n="graphics">Graphics</p>
+          <div class="row"><button id="qualityToggle" class="chip"></button></div>
+          <p class="gpu"><span data-i18n="gpu">Graphics card</span>: <b id="gpuName" dir="ltr"></b></p>
+          <p id="gpuHint" class="gpu hidden" data-i18n-html="gpuHint">The game is running on the integrated card. If your device has a stronger one, start the game with <b>play.bat</b>, or open Windows Settings: Display → Graphics, add your browser and pick “High performance”, then restart the browser.</p>
+        </div>
+        <div class="group help">
+          <p class="group-title" data-i18n="howToPlay">How to play</p>
+          <ul>
+            <li data-i18n-html="helpSteer"><kbd>←</kbd> <kbd>→</kbd> Tap = one lane, hold = all the way across</li>
+            <li data-i18n-html="helpSpeed"><kbd>↑</kbd> <kbd>↓</kbd> Accelerate and brake &nbsp; <kbd>Space</kbd> Nitro</li>
+            <li data-i18n-html="helpKeys"><kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Sound</li>
+            <li data-i18n-html="helpTwo"></li>
+            <li data-i18n-html="helpPad"></li>
+            <li data-i18n-html="helpTouch">On mobile: touch the left or right side, 🔥 for nitro</li>
+            <li data-i18n-html="helpCombo">Lightning and near misses raise the multiplier up to ×5</li>
+            <li data-i18n-html="helpHealth">Every hit slows you down and costs health, harder hits cost more. At zero the run ends</li>
+            <li data-i18n-html="helpRepair">The green + repairs your car, oil makes you slide</li>
+          </ul>
+        </div>
+      </div>
+      <button class="primary" data-open="home"><span data-i18n="done">Done</span></button>
+    </div>
+  </section>
 
   <!-- ========== Results ========== -->
   <div id="gameover" class="overlay side hidden">
     <div class="panel">
-      <img class="result-face" data-driver-face alt="" />
-      <p class="subtitle" data-i18n="runOver">انتهت الجولة</p>
-      <div id="finalScore">0</div>
-      <p id="newBest" class="newbest hidden" data-i18n="newBest">🏆 رقم قياسي جديد!</p>
-      <div class="stats">
-        <div><b id="statTime">00:00</b><span data-i18n="time">الوقت</span></div>
-        <div><b id="statDistance">0</b><span data-i18n="distance">المسافة (م)</span></div>
-        <div><b id="statTopSpeed">0</b><span data-i18n="topSpeed">أعلى سرعة</span></div>
-        <div><b id="statCars">0</b><span data-i18n="carsPassed">سيارات متجاوزة</span></div>
-        <div><b id="statNear">0</b><span data-i18n="nearMisses">مرور قريب</span></div>
-        <div><b id="statCombo" dir="ltr">×1</b><span data-i18n="bestCombo">أعلى مضاعف</span></div>
+      <div class="race-only">
+        <h1 id="raceTitle" class="heading"></h1>
+        <ol id="standings" class="people"></ol>
       </div>
-      <button id="restartBtn" class="primary"><span data-i18n="playAgain">العب مرة أخرى</span></button>
-      <button id="menuBtn" class="chip" data-i18n="changeCar">تغيير السيارة أو التراك</button>
-      <p class="credits"><span data-i18n="bestScore">أفضل نتيجة</span> <b data-best>0</b> · <span data-i18n="longestRun">أطول جولة</span> <b data-best-time>--:--</b></p>
+      <img class="result-face run-only" data-driver-face="0" alt="" />
+      <p class="subtitle run-only" data-i18n="runOver">Run over</p>
+      <div id="finalScore" class="run-only">0</div>
+      <p id="newBest" class="newbest run-only hidden" data-i18n="newBest">🏆 New record!</p>
+      <div class="stats run-only">
+        <div><b id="statTime">00:00</b><span data-i18n="time">Time</span></div>
+        <div><b id="statDistance">0</b><span data-i18n="distance">Distance (m)</span></div>
+        <div><b id="statTopSpeed">0</b><span data-i18n="topSpeed">Top speed</span></div>
+        <div><b id="statCars">0</b><span data-i18n="carsPassed">Cars passed</span></div>
+        <div><b id="statNear">0</b><span data-i18n="nearMisses">Near misses</span></div>
+        <div><b id="statCombo" dir="ltr">×1</b><span data-i18n="bestCombo">Best combo</span></div>
+      </div>
+      <button id="restartBtn" class="primary"><span data-i18n="playAgain">Play again</span></button>
+      <button class="chip wide" data-to-menu data-i18n="home">Main menu</button>
+      <p class="credits run-only"><span data-i18n="bestScore">Best score</span> <b data-best>0</b> · <span data-i18n="longestRun">Longest run</span> <b data-best-time>--:--</b></p>
     </div>
   </div>
 
   <!-- ========== Pause ========== -->
   <div id="pauseOverlay" class="overlay hidden">
     <div class="panel">
-      <h1 class="heading" data-i18n="paused">إيقاف مؤقت</h1>
-      <button id="resumeBtn" class="primary"><span data-i18n="resume">استكمال اللعب</span></button>
-      <p class="credits" data-i18n-html="pauseHint">أو اضغط <kbd>P</kbd> / <kbd>Esc</kbd></p>
+      <h1 class="heading" data-i18n="paused">Paused</h1>
+      <button id="resumeBtn" class="primary"><span data-i18n="resume">Resume</span></button>
+      <button class="chip wide" data-to-menu data-i18n="home">Main menu</button>
+      <p class="credits" data-i18n-html="pauseHint">or press <kbd>P</kbd> / <kbd>Esc</kbd></p>
     </div>
   </div>
 
   <!-- on its own first: texts appear in the saved language before three.js loads -->
   <script type="module" src="src/i18n.js"></script>
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/intro.js"></script>
+  <script type="module" src="src/main.js" id="gameScript"></script>
 </body>
 </html>

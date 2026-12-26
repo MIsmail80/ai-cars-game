@@ -9,6 +9,8 @@ import {
 } from './config.js';
 import { state } from './state.js';
 import { player, bumpPlayer } from './player.js';
+import { memory } from './world.js';
+import { isRace } from './views.js';
 import { enemies } from './enemies.js';
 import { obstacles, knockCone } from './obstacles.js';
 import { collectibles, removeCollectible } from './collectibles.js';
@@ -31,8 +33,9 @@ export function checkCollisions() {
     const width = state.box.halfW + u.halfW - 0.1;
     const length = state.box.halfL + u.halfL - 0.3;
     const dx = dxTo(e);
-    const wasBeside = u.prevDx >= width - 0.01; // came together sideways
-    u.prevDx = dx;
+    const seen = memory(u);
+    const wasBeside = seen.prevDx >= width - 0.01; // came together sideways
+    seen.prevDx = dx;
     if (dx >= width || Math.abs(e.position.z) >= length) continue;
 
     if (wasBeside || width - dx < GLANCE_WIDTH) sideSwipe(e, width);
@@ -81,7 +84,7 @@ function rearEnd(e, length) {
   const before = u.speed;
   const closing = Math.max(0, playerSpeed() - before);
   e.position.z = -length;
-  u.bumped = true;
+  memory(u).bumped = true;
   if (takeHit('rear', closing, u.mass, sideOf(e))) {
     u.speed += closing * 0.25 / u.mass;
     scrapeBurst(player.position.x, 0.7, -state.box.halfL);
@@ -98,7 +101,7 @@ function sideSwipe(e, width) {
   const impact = Math.abs(state.lateralVel) + Math.abs(playerSpeed() - u.speed) * 0.2;
   state.laneX += side * overlap / 2;
   u.laneX -= side * overlap / 2;
-  u.prevDx = width;
+  memory(u).prevDx = width;
   state.lateralVel = side * HITS.side.push; // always bounces off, even when already stunned
   cancelSteer();
 
@@ -108,7 +111,7 @@ function sideSwipe(e, width) {
     state.targetLane = side > 0 ? free[0] : free[free.length - 1];
   }
 
-  u.bumped = true;
+  memory(u).bumped = true;
   u.shove = -side * 3;
   if (!takeHit('side', impact, u.mass, side)) return;
   scrapeBurst(player.position.x - side * state.box.halfW, 0.7, clamp(e.position.z / 2, -1.8, 1.8));
@@ -154,15 +157,29 @@ export function checkCollectibles() {
       continue;
     }
     const bolt = c.userData.type === 'lightning';
+    if (isRace()) {
+      addNitro(bolt ? 45 : 12);
+      takeCollectible(i, bolt);
+      continue;
+    }
     if (bolt) raiseCombo();
     else if (state.comboTimer > 0) state.comboTimer = COMBO_WINDOW;
     const points = (bolt ? 50 : 10) * state.combo;
     state.score += points;
     popup(`+${points}`, bolt ? 'bolt' : 'coin');
-    collectBurst(player.position.x, 1.1, -1.5, bolt ? 0xffe84a : 0xffa62b);
-    removeCollectible(i);
-    Sound.collect();
+    takeCollectible(i, bolt);
   }
+}
+
+function takeCollectible(i, bolt) {
+  collectBurst(player.position.x, 1.1, -1.5, bolt ? 0xffe84a : 0xffa62b);
+  removeCollectible(i);
+  Sound.collect();
+}
+
+function addNitro(amount) {
+  state.nitro = Math.min(state.nitroMax, state.nitro + amount);
+  popup(`+${amount} N₂O`, 'near');
 }
 
 // ---------- Near miss ----------
@@ -173,14 +190,19 @@ export function trackNearMiss() {
     if (e.position.z > 0) continue;
     const closing = Math.max(8, state.speed * state.nitroMul - u.speed);
     const gap = -e.position.z - u.halfL - state.box.halfL;
-    if (dxTo(e) < 2.4 && gap < 3 + closing * 0.42) u.danger = state.elapsed;
+    if (dxTo(e) < 2.4 && gap < 3 + closing * 0.42) memory(u).danger = state.elapsed;
   }
 }
 
 // Called for every overtaken car; true if it counted as a near miss
 export function scoreNearMiss(e) {
-  const u = e.userData;
-  if (u.bumped || u.danger < 0 || state.elapsed - u.danger > 1.6) return false;
+  const seen = memory(e.userData);
+  if (seen.bumped || seen.danger < 0 || state.elapsed - seen.danger > 1.6) return false;
+  if (isRace()) { // points win nothing in a race: nitro does
+    addNitro(12);
+    Sound.nearMiss();
+    return true;
+  }
   raiseCombo();
   state.nearMissCount++;
   const points = 15 * state.combo;

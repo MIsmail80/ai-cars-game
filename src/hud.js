@@ -1,21 +1,17 @@
 // ============================================================
-//  HUD — formatting, gauge, combo, popups, banner
+//  HUD — formatting, gauge, combo, popups, banner; one HUD per player
 // ============================================================
 
 import * as THREE from 'three';
-import { COMBO_WINDOW, HEALTH_MAX } from './config.js';
+import { COMBO_WINDOW, HEALTH_MAX, CAR_COLORS } from './config.js';
 import { state } from './state.js';
-import { keys } from './input.js';
+import { perSeat, seat } from './seats.js';
+import { game, isRace, viewRect } from './views.js';
+import { controls } from './input.js';
 import { camera } from './scene.js';
 import { player } from './player.js';
+import { t } from './i18n.js';
 import { Sound } from '../sound.js';
-
-const $ = id => document.getElementById(id);
-const hudEl = $('hud'), scoreEl = $('score'), speedEl = $('speed'), timerEl = $('timer'), levelEl = $('level');
-const speedArc = $('speedArc'), nitroArc = $('nitroArc'), gaugeEl = $('gauge');
-const comboEl = $('combo'), comboMul = $('comboMul'), comboBar = $('comboBar');
-const healthEl = $('health'), healthBar = $('healthBar'), healthValue = $('healthValue');
-const popupsEl = $('popups'), bannerEl = $('banner'), vignetteEl = $('vignette');
 
 const KMH = 2.4; // world units/s → displayed km/h
 const MAX_KMH = 310;
@@ -27,16 +23,49 @@ export function formatTime(seconds) {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
+// ---------- One HUD per player: the second is a copy of the one in index.html ----------
+const first = document.querySelector('.hud');
+const blank = first.cloneNode(true);
+const PARTS = [
+  'score', 'speed', 'timer', 'hud-level', 'speed-arc', 'nitro-arc', 'gauge', 'combo', 'combo-mul', 'combo-bar',
+  'health', 'health-bar', 'health-value', 'popups', 'banner', 'flash', 'progress', 'left',
+];
+const huds = perSeat((i) => {
+  let root = first;
+  if (i > 0) {
+    root = blank.cloneNode(true);
+    root.querySelector('[data-driver-face]').dataset.driverFace = i;
+    for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+    first.after(root);
+  }
+  const parts = Object.fromEntries(PARTS.map(name => [name.replace(/-(\w)/g, (_, c) => c.toUpperCase()), root.querySelector(`.${name}`)]));
+  return { root, ...parts, dots: [], side: 1 };
+});
+export const makeHuds = () => { for (let i = 0; i < game.seats; i++) huds(i); };
+
 export function setHudVisible(v) {
-  hudEl.classList.toggle('hidden', !v);
-  if (!v) vignetteEl.classList.remove('boost');
+  for (let i = 0; i < game.seats; i++) {
+    const { root, flash } = huds(i);
+    root.classList.toggle('hidden', !v);
+    root.classList.toggle('split', game.seats > 1);
+    root.classList.toggle('race', isRace());
+    if (!v) flash.classList.remove('boost');
+  }
+  layoutHuds();
 }
+
+function layoutHuds() {
+  for (let i = 0; i < game.seats; i++) {
+    const { x, y, w, h } = viewRect(i);
+    Object.assign(huds(i).root.style, { inset: 'auto', left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+  }
+}
+window.addEventListener('resize', layoutHuds);
 
 // ---------- Nitro ----------
 export function updateNitro(dt) {
   state.nitroTouch = Math.max(0, state.nitroTouch - dt);
-  const want = state.stunTimer <= 0
-    && (keys.Space || keys.ShiftLeft || keys.ShiftRight || keys.TouchNitro || state.nitroTouch > 0);
+  const want = state.stunTimer <= 0 && (controls().nitro || state.nitroTouch > 0);
   if (!state.nitroActive && want && state.nitro > 10) {
     state.nitroActive = true;
     Sound.nitro();
@@ -58,66 +87,94 @@ function setText(el, value) {
 }
 
 export function updateHud() {
+  const hud = huds();
   const kmh = toKmh(state.speed * state.nitroMul);
-  setText(scoreEl, Math.floor(state.score));
-  setText(speedEl, kmh);
-  setText(timerEl, formatTime(state.elapsed));
-  setText(levelEl, state.level);
+  if (!isRace()) setText(hud.score, Math.floor(state.score));
+  setText(hud.speed, kmh);
+  setText(hud.timer, formatTime(state.elapsed));
+  setText(hud.hudLevel, state.level);
   const health = state.health / HEALTH_MAX;
-  setText(healthValue, Math.ceil(state.health));
-  healthBar.style.transform = `scaleX(${health})`;
-  healthEl.classList.toggle('mid', health <= 0.6 && health > 0.3);
-  healthEl.classList.toggle('low', health <= 0.3);
-  speedArc.style.strokeDasharray = `${Math.min(100, (kmh / MAX_KMH) * 100)} 200`;
-  nitroArc.style.strokeDasharray = `${state.nitro} 200`;
-  gaugeEl.classList.toggle('boost', state.nitroActive);
-  vignetteEl.classList.toggle('boost', state.nitroActive);
+  setText(hud.healthValue, Math.ceil(state.health));
+  hud.healthBar.style.transform = `scaleX(${health})`;
+  hud.health.classList.toggle('mid', health <= 0.6 && health > 0.3);
+  hud.health.classList.toggle('low', health <= 0.3);
+  hud.speedArc.style.strokeDasharray = `${Math.min(100, (kmh / MAX_KMH) * 100)} 200`;
+  hud.nitroArc.style.strokeDasharray = `${state.nitro} 200`;
+  hud.gauge.classList.toggle('boost', state.nitroActive);
+  hud.flash.classList.toggle('boost', state.nitroActive);
+}
+
+// Place in the race, and everybody on the way to the finish line. racers: standings() of race.js
+export function updateRaceHud(racers, length) {
+  const hud = huds();
+  const mine = r => r.me && r.seat === seat;
+  setText(hud.score, `${racers.findIndex(mine) + 1}/${racers.length}`);
+  setText(hud.left, `${Math.max(0, Math.ceil(length - state.distance))} m`);
+  while (hud.dots.length < racers.length) {
+    const dot = document.createElement('i');
+    hud.progress.append(dot);
+    hud.dots.push(dot);
+  }
+  hud.dots.forEach((dot, i) => {
+    const r = racers[i];
+    dot.hidden = !r;
+    if (!r) return;
+    dot.classList.toggle('me', mine(r));
+    dot.style.background = `#${CAR_COLORS[r.color].toString(16).padStart(6, '0')}`;
+    dot.style.left = `${Math.min(1, r.distance / length) * 100}%`;
+  });
 }
 
 // ---------- Damage: the screen edges flash red ----------
 export function flashDamage() {
-  vignetteEl.classList.remove('hurt');
-  void vignetteEl.offsetWidth; // restart the CSS animation
-  vignetteEl.classList.add('hurt');
+  const { flash } = huds();
+  flash.classList.remove('hurt');
+  void flash.offsetWidth; // restart the CSS animation
+  flash.classList.add('hurt');
 }
 
 // ---------- Combo ----------
 export function showCombo() {
+  const hud = huds();
   const on = state.comboTimer > 0 && state.combo > 1;
-  comboEl.classList.toggle('on', on);
+  hud.combo.classList.toggle('on', on);
   if (!on) return;
-  setText(comboMul, `×${state.combo}`);
-  comboBar.style.transform = `scaleX(${state.comboTimer / COMBO_WINDOW})`;
+  setText(hud.comboMul, `×${state.combo}`);
+  hud.comboBar.style.transform = `scaleX(${state.comboTimer / COMBO_WINDOW})`;
 }
 
 // ---------- Floating score popups above the car ----------
 const _v = new THREE.Vector3();
-let popupSide = 1;
 export function popup(text, kind) {
-  _v.set(0, 2.2, 0).applyMatrix4(player.matrixWorld).project(camera);
+  const hud = huds();
+  const { w, h } = viewRect(seat);
+  if (game.seats > 1) _v.set(0, -0.2, 0); // the camera is on the other player at this moment; the car is always about here
+  else _v.set(0, 2.2, 0).applyMatrix4(player.matrixWorld).project(camera);
   const el = document.createElement('div');
   el.className = `popup ${kind}`;
   el.textContent = text;
-  popupSide = -popupSide;
-  el.style.left = `${(_v.x * 0.5 + 0.5) * window.innerWidth + popupSide * 46}px`;
-  el.style.top = `${(-_v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  hud.side = -hud.side;
+  el.style.left = `${(_v.x * 0.5 + 0.5) * w + hud.side * 46}px`;
+  el.style.top = `${(-_v.y * 0.5 + 0.5) * h}px`;
   el.addEventListener('animationend', () => el.remove());
-  popupsEl.append(el);
-  while (popupsEl.children.length > 8) popupsEl.firstChild.remove();
+  hud.popups.append(el);
+  while (hud.popups.children.length > 8) hud.popups.firstChild.remove();
 }
 
 // ---------- Centre banner (countdown, level up) ----------
 export function banner(text, kind = '') {
-  bannerEl.textContent = text;
-  bannerEl.className = kind;
-  void bannerEl.offsetWidth; // restart the CSS animation
-  bannerEl.classList.add('show');
+  const { banner: el } = huds();
+  el.textContent = text;
+  el.className = `banner ${kind}`;
+  void el.offsetWidth; // restart the CSS animation
+  el.classList.add('show');
 }
 
 export function resetHud() {
-  popupsEl.replaceChildren();
-  bannerEl.className = '';
-  vignetteEl.classList.remove('hurt');
+  const { popups, banner: el, flash } = huds();
+  popups.replaceChildren();
+  el.className = 'banner';
+  flash.classList.remove('hurt');
   showCombo();
   updateHud();
 }
