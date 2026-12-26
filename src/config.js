@@ -121,6 +121,20 @@ export const CAR_MODELS = [
     plastic: true,
     tall: true,
   },
+  {
+    id: 'shark',
+    brand: 'SHARK',
+    name: 'RIPTIDE 07',
+    build: 'fastback',
+    length: 3.9,
+    paint: /^Paint$/,
+    wheels: { radius: 0.36, width: 0.27, x: 0.86, front: -1.06, rear: 1.0, rim: 0x2b2d34, spokes: 6, tread: true },
+    tail: { x: 0.62, y: 0.78, z: 1.915, w: 0.24, h: 0.12, brakeOnly: true },
+    color: 8,
+    box: { halfW: 0.88, halfL: 1.85 },
+    exhaust: { x: 0.42, y: 0.25, z: 2.02, scale: 0.9 },
+    plastic: true,
+  },
 ];
 
 export const BLACK_PAINT = 0x141418;

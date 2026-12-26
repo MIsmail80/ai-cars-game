@@ -1,6 +1,6 @@
 // ============================================================
-//  Toy cars — three of the kids' real toy cars, built in code
-//  Modelled on photos of the toys (models/car1..3/, local only).
+//  Toy cars — four of the kids' real toy cars, built in code
+//  Modelled on photos of the toys (models/car1..4/, local only).
 //  A car is a smooth shell driven by a few curves along its length, plus a
 //  sticker sheet painted on a canvas. Units are world units: x = sideways,
 //  y = up, z = along the car (nose at -z). models.js uses the size as it is.
@@ -53,6 +53,7 @@ function spline(p, u) {
 //       half, shoulder, top, cabin, roof   curves: half width, height of the wings,
 //                     height of the centre line, half width of the cabin at its base / roof
 //       wheels        { r, arch, front, rear, x } — sill: lower edge of the body
+//       lip           { out, y, h } the step along the lower edge; painted: in the body colour
 function shape(spec) {
   const c = Object.fromEntries(['half', 'shoulder', 'top', 'cabin', 'roof'].map(k => [k, curve(spec[k])]));
   const section = (z) => {
@@ -242,15 +243,15 @@ function stickerSheet(art) {
   return map;
 }
 
-// ---------- Black plastic: bumper lip, sills and floor ----------
-function chassisParts(spec) {
+// ---------- Bumper lip and sills ----------
+function lipParts(spec) {
   const { half, sweep } = shape(spec);
-  const { r, arch, front, rear } = spec.wheels;
-  const { out, y, h } = spec.lip;
+  const { arch, front, rear } = spec.wheels;
+  const { out, y, h, painted } = spec.lip;
   const plate = (points) => { // [x, z] outline seen from above
     const s = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geo = new THREE.ExtrudeGeometry(s, { depth: h - 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
-    return tint(toCreasedNormals(geo.rotateX(-Math.PI / 2).translate(0, y + 0.015, 0), 0.6), BLACK);
+    return tint(toCreasedNormals(geo.rotateX(-Math.PI / 2).translate(0, y + 0.015, 0), 0.6), painted ? 0xffffff : BLACK);
   };
   const bumper = (end, wheelZ, dir) => {
     const inner = wheelZ + dir * (arch + 0.01), side = [];
@@ -270,8 +271,14 @@ function chassisParts(spec) {
   return [
     bumper(spec.nose, front, -1), bumper(spec.tail, rear, 1),
     plate([...sill, ...sill.map(([x, z]) => [-x, z]).reverse()]),
+  ];
+}
+
+// ---------- Black floor and axles ----------
+function floorParts({ wheels: { r, arch, front, rear, x } }) {
+  return [
     tint(box(1.1, 0.36, rear - front + arch * 2, 0, 0.36, (front + rear) / 2), 0x08080a),
-    ...[front, rear].map(z => tint(new THREE.CylinderGeometry(0.05, 0.05, spec.wheels.x * 2, 10).rotateZ(Math.PI / 2).translate(0, r, z), 0x08080a)),
+    ...[front, rear].map(z => tint(new THREE.CylinderGeometry(0.05, 0.05, x * 2, 10).rotateZ(Math.PI / 2).translate(0, r, z), 0x08080a)),
   ];
 }
 
@@ -310,6 +317,12 @@ const white = geo => tint(geo, 0xffffff);
 const mirrorPod = (x, y, z) => sides(s => white(new THREE.SphereGeometry(1, 18, 12).scale(0.085, 0.055, 0.06).translate(x * s, y, z)));
 const pipe = (x, y, z, r, color) => sides(s => tint(new THREE.LatheGeometry(
   [[0, -0.02], [r * 0.7, -0.02], [r * 0.75, 0.06], [r, 0.06], [r, -0.12]].map(p => new THREE.Vector2(...p)), 20).rotateX(Math.PI / 2).translate(x * s, y, z), color));
+function archLips(spec, thick) {
+  const { half } = shape(spec);
+  const { r, arch, front, rear } = spec.wheels;
+  return [front, rear].flatMap(z => sides(s => white(
+    new THREE.TorusGeometry(arch + 0.01, thick, 8, 32, Math.PI).rotateY(Math.PI / 2).translate((half(z) - 0.005) * s, r, z))));
+}
 
 // ============================================================
 //  1. Stock car: yellow and black, number 77
@@ -570,15 +583,65 @@ const coupeArt = {
 };
 
 const coupeTrim = () => [...pipe(0.4, 0.24, 1.88, 0.055, 0x6d727d)];
-function coupePaint() {
-  const { half } = shape(coupe);
-  const { r, arch, front, rear } = coupe.wheels;
-  return [
-    ...mirrorPod(0.9, 1.04, -0.56),
-    ...[front, rear].flatMap(z => sides(s => white( // lips of the wheel arches
-      new THREE.TorusGeometry(arch + 0.01, 0.035, 8, 32, Math.PI).rotateY(Math.PI / 2).translate((half(z) - 0.005) * s, r, z)))),
-  ];
+const coupePaint = () => [...mirrorPod(0.9, 1.04, -0.56), ...archLips(coupe, 0.035)];
+
+// ============================================================
+//  4. Blue sports coupe with a sloping back, number 07
+// ============================================================
+const fastback = {
+  nose: -1.86, tail: 1.86, edge: 0.09, bow: [0.4, 0.17], sill: 0.26,
+  wheels: { r: 0.36, arch: 0.43, front: -1.06, rear: 1.0, x: 0.86 },
+  lip: { out: 0.03, y: 0.22, h: 0.15, painted: true },
+  half: [[-1.86, 0.82], [-1.5, 0.88], [-1.06, 0.93], [-0.4, 0.87], [0.4, 0.88], [1.0, 0.94], [1.5, 0.93], [1.86, 0.88]],
+  shoulder: [[-1.86, 0.6], [-1.6, 0.86], [-1.2, 1.02], [-0.8, 1.07], [-0.3, 1.04], [0.3, 1.01], [1.0, 1.05], [1.6, 1.07], [1.86, 1.05]],
+  // the bonnet lies a little lower than the round wings beside it
+  top: [[-1.86, 0.6], [-1.6, 0.82], [-1.2, 0.98], [-0.8, 1.07], [-0.52, 1.12], [-0.12, 1.55], [0.02, 1.62], [0.25, 1.65], [0.6, 1.58], [1.0, 1.38], [1.4, 1.13], [1.55, 1.09], [1.86, 1.07]],
+  cabin: [[-1.86, 0.55], [-1.2, 0.62], [-0.5, 0.74], [0.4, 0.75], [1.0, 0.7], [1.45, 0.62], [1.86, 0.62]],
+  roof: [[-1.86, 0.3], [-1.2, 0.42], [-0.5, 0.6], [0, 0.54], [0.6, 0.53], [1.4, 0.5], [1.86, 0.5]],
+};
+
+const fastbackArt = {
+  side(d) {
+    const glass = { fill: '#1a1d25', stroke: GROOVE, width: 0.022 };
+    d.poly([[-0.24, 1.1], [-0.16, 1.27], [0.04, 1.43], [0.46, 1.46], [0.4, 1.1]], { ...glass, round: 0.07 });
+    d.poly([[0.5, 1.12], [0.56, 1.45], [0.8, 1.36], [1.12, 1.15]], { ...glass, round: 0.03 });
+    d.poly([[-0.05, 1.12], [0.1, 1.41], [0.2, 1.42], [0.05, 1.12]], { fill: 'rgba(255,255,255,0.14)' });
+    groove(d, [[-0.38, 1.02], [-0.32, 0.4], [0.46, 0.4], [0.46, 1.05]], 0.05);
+    d.text('07', [0.06, 0.72], 0.34, { stroke: '#0b2f66', width: 0.045 });
+  },
+  top(d) {
+    groove(d, [[-0.56, 0.62], [-1.2, 0.47], [-1.55, 0.4], [-1.6, 0.3], [-1.6, -0.3], [-1.55, -0.4], [-1.2, -0.47], [-0.56, -0.62]], 0.12);
+    d.oval([-1.06, 0], 0.27, 0.27, { fill: WHITE, stroke: '#0b2f66', width: 0.02 });
+    d.text('07', [-1.05, 0], 0.3, { fill: '#0b2f66', turn: FROM_FRONT, italic: false });
+    // windscreen with its banner
+    d.poly([[-0.51, 0.66], [-0.51, -0.66], [-0.08, -0.5], [-0.08, 0.5]], { fill: '#1a1d25', stroke: GROOVE, width: 0.022, round: 0.05 });
+    d.poly([[-0.2, 0.525], [-0.2, -0.525], [-0.09, -0.49], [-0.09, 0.49]], { fill: WHITE, round: 0.02 });
+    d.text('SHARK', [-0.145, 0], 0.1, { fill: '#0b2f66', turn: FROM_FRONT, italic: false });
+    // rear window
+    d.poly([[0.68, 0.4], [0.68, -0.4], [1.34, -0.44], [1.34, 0.44]], { fill: '#1a1d25', stroke: GROOVE, width: 0.022, round: 0.08 });
+  },
+  front(d) {
+    d.poly([[-0.42, 0.5], [0.42, 0.5], [0.36, 0.41], [-0.36, 0.41]], { fill: DARK, round: 0.04 });
+  },
+  rear(d) { // the white sticker the toy has half lost, between two lamps
+    d.poly([[-0.4, 0.86], [0.4, 0.86], [0.4, 0.66], [-0.4, 0.66]], { fill: WHITE, round: 0.03 });
+    d.text('RIPTIDE', [0, 0.757], 0.135, { fill: '#0b2f66', max: 0.7 });
+    for (const s of [-1, 1]) d.poly([[0.76 * s, 0.86], [0.48 * s, 0.86], [0.48 * s, 0.7], [0.76 * s, 0.7]], { fill: '#c01c14', stroke: GROOVE, width: 0.016, round: 0.05 });
+  },
+};
+
+// Round lamps lying on the front wings
+function lamps(shell, size, color) {
+  const mesh = new THREE.Mesh(shell);
+  return sides((s) => {
+    const [hit] = new THREE.Raycaster(new THREE.Vector3(0.6 * s, 3, -1.62), new THREE.Vector3(0, -1, 0)).intersectObject(mesh);
+    const lie = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), hit.face.normal);
+    const [x, y, z] = size;
+    return tint(new THREE.SphereGeometry(1, 28, 14).scale(x, y, z).applyQuaternion(lie).translate(...hit.point), color);
+  });
 }
+const fastbackTrim = shell => lamps(shell, [0.092, 0.042, 0.135], 0xf4f1e2);
+const fastbackPaint = shell => [...lamps(shell, [0.118, 0.03, 0.165], 0xffffff), ...archLips(fastback, 0.045)];
 
 // ---------- Assembly ----------
 const plastic = (name, options) => new THREE.MeshStandardMaterial({ name, roughness: 0.3, metalness: 0, envMapIntensity: 0.8, ...options });
@@ -613,8 +676,9 @@ function build(spec, art, trim, paint) {
   const shell = shellGeometry(spec);
   add(shell, stickerPaint(stickerSheet(art)));
   add(shell, new THREE.MeshBasicMaterial({ color: 0x050506, side: THREE.BackSide })); // the hollow inside
-  add(merge([...chassisParts(spec), ...trim()]), plastic('Trim', { vertexColors: true, roughness: 0.5 }));
-  add(merge(paint()), plastic('Paint', { vertexColors: true }));
+  const lip = lipParts(spec), painted = spec.lip.painted;
+  add(merge([...floorParts(spec), ...(painted ? [] : lip), ...trim(shell)]), plastic('Trim', { vertexColors: true, roughness: 0.5 }));
+  add(merge([...paint(shell), ...(painted ? lip : [])]), plastic('Paint', { vertexColors: true }));
   car.userData.ready = true; // already at its real size, standing on the road
   return car;
 }
@@ -622,3 +686,4 @@ function build(spec, art, trim, paint) {
 export const buildStockCar = () => build(stock, stockArt, stockTrim, stockPaint);
 export const buildWedge = () => build(wedge, wedgeArt, wedgeTrim, wedgePaint).add(wingSticker());
 export const buildCoupe = () => build(coupe, coupeArt, coupeTrim, coupePaint);
+export const buildFastback = () => build(fastback, fastbackArt, fastbackTrim, fastbackPaint);
